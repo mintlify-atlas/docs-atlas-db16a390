@@ -1,0 +1,123 @@
+---
+title: "analyze-stock: full 6-task deep stock analysis"
+description: "Run a complete Bloomberg-style deep analysis on any A-share, HK, or US ticker. Produces an HTML report, share cards, and a one-liner summary in 5–8 minutes."
+---
+
+`/analyze-stock` is the primary command that triggers the full deep analysis pipeline. It accepts any A-share name or code, HK ticker, or US ticker and produces a Bloomberg-style HTML report after 5–8 minutes of data collection, institutional modeling, and agent-driven investor role-play across 51 legendary investors.
+
+## Usage
+
+<CodeGroup>
+
+```bash A-Share (name)
+/analyze-stock 贵州茅台
+```
+
+```bash A-Share (code)
+/analyze-stock 002273
+```
+
+```bash Hong Kong
+/analyze-stock 00700.HK
+```
+
+```bash US Stock
+/analyze-stock AAPL
+```
+
+</CodeGroup>
+
+## What it produces
+
+Every run writes five output files to `reports/{ticker}_{date}/`:
+
+| File | Description |
+|---|---|
+| `full-report.html` | Full Bloomberg-style HTML report — opens in any browser |
+| `full-report-standalone.html` | Self-contained offline version, no external dependencies |
+| `share-card.png` | 1080×1920 portrait card for social sharing |
+| `war-report.png` | 1920×1080 landscape battle report card |
+| `one-liner.txt` | One-paragraph plain-text summary |
+
+## The 6-task pipeline
+
+Analysis runs in six sequential tasks. A progress bar is printed after each task so you can track timing:
+
+```
+[███░░░░░░░░░░░░░░░░░] 17% · Task 1/6 · 数据采集 ✓
+[██████░░░░░░░░░░░░░░] 33% · Task 1.5 · 机构建模 ✓
+[██████████░░░░░░░░░░] 50% · Task 2/6 · 维度打分 ✓
+[█████████████░░░░░░░] 67% · Task 3/6 · 51 评委 ✓
+[████████████████░░░░] 83% · Task 4/6 · 综合研判 ✓
+[████████████████████] 100% · Task 5/6 · 报告组装 ✓
+```
+
+<Steps>
+  <Step title="Task 1 — 22-dimension data collection">
+    Fetchers run in three parallel waves (fast → slow → special) to collect all 22 data dimensions: fundamentals, technicals, financials, valuation, industry, macro, events, sentiment, LHB (Dragon-Tiger List), and more. No API keys required — all free public sources (akshare, yfinance, DuckDuckGo, cninfo).
+  </Step>
+  <Step title="Task 1.5 — Institutional modeling">
+    Runs six institutional-grade models against the collected data: DCF with WACC decomposition, Comparable Company Analysis (Comps), LBO IRR test, 3-Statement projection, IC Memo, and Porter Five Forces. Default A-share parameters apply (rf = 2.5%, ERP = 6%, tax = 25%, terminal g = 2.5%).
+  </Step>
+  <Step title="Task 2 — Dimension scoring and agent quality review">
+    Each of the 22 dimensions receives a quantitative score (1–10) plus a 1–2 sentence qualitative commentary written by the agent. Data quality is validated; any garbage or irrelevant content is re-fetched via web search before scoring proceeds.
+  </Step>
+  <Step title="Task 3 — 51-investor rule engine and agent role-play">
+    The rule engine produces skeleton scores for all 51 investors (180 rules total). Four parallel sub-agents then role-play each investor group — value investors, macro/technical traders, China value investors, and A-share day traders — overriding mechanical scores with judgment-driven reasoning that cites real-world holdings and investment philosophy.
+  </Step>
+  <Step title="Task 4 — Synthesis and narrative">
+    The agent leads this task: constructing the Great Divide bull-vs-bear debate, writing three core conclusions using the "but" structure, triangulating DCF/Comps/LBO, ranking catalysts and risks, and deriving four buy-zone price targets (value, growth, technical, day-trader).
+  </Step>
+  <Step title="Task 5 — Report assembly">
+    Scripts assemble `full-report.html`, inline all assets into the standalone version, render the portrait share card, and render the landscape war report. The agent performs a final punchline review before assembly to ensure no boilerplate language survives into the output.
+  </Step>
+</Steps>
+
+## Report contents
+
+<CardGroup cols={2}>
+  <Card title="Score dashboard" icon="gauge-high">
+    Overall score and verdict: **buy / watch / neutral / avoid**, plus a one-sentence core conclusion that cites specific numbers.
+  </Card>
+  <Card title="51-investor jury" icon="users">
+    Vote distribution across all 51 investors. Green = bullish, red = bearish, gray = neutral, white = skip (non-A-share markets skip the 23 day-trader seats).
+  </Card>
+  <Card title="The Great Divide" icon="scale-unbalanced">
+    The most bullish and most bearish investors debate in three rounds. Each round quotes exact data points — no vague hedging allowed.
+  </Card>
+  <Card title="Chat room" icon="comments">
+    All 51 investors speak in their own voice with style-appropriate language: Buffett sounds like Buffett, Chinese day traders sound like they're live on stock forums.
+  </Card>
+  <Card title="DCF sensitivity heatmap" icon="table-cells">
+    5×5 grid of intrinsic value across WACC ±200 bp × terminal growth ±100 bp. Center cell equals the base case. Cells colored from deep green (undervalued) to deep red (overvalued).
+  </Card>
+  <Card title="IC memo" icon="file-contract">
+    Full Investment Committee memo with Bull / Base / Bear scenarios, each with a probability weight and key assumptions. Example: Bull ¥26.95 / Base ¥20.73 / Bear ¥14.51.
+  </Card>
+  <Card title="22 dimension deep cards" icon="layer-group">
+    Each dimension renders as an expandable card with data visualizations, the agent's qualitative commentary, and a data-source citation.
+  </Card>
+  <Card title="Scam detection" icon="shield-halved">
+    Trap level (Low / Medium / High / Critical) derived from eight pump-and-dump signals, always shown regardless of analysis mode.
+  </Card>
+</CardGroup>
+
+## Mode triggers
+
+| Trigger | Behavior |
+|---|---|
+| `/analyze-stock <ticker>` | Full 6-task pipeline with agent analysis, all 51 investors, HTML report |
+| `/quick-scan <ticker>` | Only dims 0 / 1 / 2 / 10 / 18 + Top 10 investors, markdown output only |
+| `/panel-only <ticker>` | Skip Task 2, run only the 51-investor jury + synthesis |
+
+## Remote mode
+
+<Tip>
+  Add `"use remote mode"` to your request — or append `--remote` when running via CLI — to get a Cloudflare Tunnel public URL. This lets you view the report on your phone or share it over messaging apps without needing the report file directly.
+
+  ```bash
+  python run.py AAPL --remote
+  ```
+
+  The tunnel prints an `https://xxx.trycloudflare.com` link and stays alive until you press `Ctrl+C`.
+</Tip>

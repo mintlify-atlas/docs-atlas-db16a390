@@ -1,0 +1,394 @@
+---
+title: "research_workflow: coverage, earnings, and screens"
+description: "lib.research_workflow: initiating coverage, earnings analysis, catalyst calendar, thesis tracker, idea screen (5 styles), and sector overview functions."
+---
+
+The `lib.research_workflow` module generates professional research outputs in institutional formats. Functions return structured dictionaries that feed into the report assembly stage. All functions accept `(features, raw_data)` as their primary arguments — no external I/O is performed, making them composable with any data source that conforms to the `raw_data.json` schema.
+
+```python
+from lib.research_workflow import (
+    build_initiating_coverage,
+    build_earnings_analysis,
+    build_catalyst_calendar,
+    build_thesis_tracker,
+    build_morning_note,
+    run_idea_screen,
+    build_sector_overview
+)
+```
+
+---
+
+## `build_initiating_coverage`
+
+```python
+def build_initiating_coverage(
+    features: dict,
+    raw_data: dict,
+    dcf_result: dict | None = None,
+    comps_result: dict | None = None,
+) -> dict
+```
+
+Generates a structured initiating coverage report in JPMorgan / Goldman / Morgan Stanley format. Derives a blended target price from DCF and comps results, assigns a rating, and constructs 3–5 investment thesis pillars from the feature data.
+
+### Parameters
+
+<ParamField path="features" type="dict" required>
+  Standardized features dict from `extract_features()`. Used to build thesis pillars (`roe_5y_above_15`, `net_margin`, `rev_growth_3y`, `moat_total`, `fcf_positive`) and risks (`debt_ratio`, `pe`, `pct_from_60d_high`).
+</ParamField>
+
+<ParamField path="raw_data" type="dict" required>
+  Full `raw_data.json` dict. Reads from `0_basic`, `1_financials`, `6_research`, and `14_moat` dimensions.
+</ParamField>
+
+<ParamField path="dcf_result" type="dict">
+  Output of `compute_dcf()`. Used to populate the valuation bridge and blended target price. Optional — if omitted, target price defaults to current price × 1.15.
+</ParamField>
+
+<ParamField path="comps_result" type="dict">
+  Output of `build_comps_table()`. Used to add comps-implied prices to the valuation bridge.
+</ParamField>
+
+### Returns
+
+<ResponseField name="headline" type="dict">
+  Contains `rating` (e.g. `"买入 (Overweight)"`), `target_price`, `current_price`, `upside_pct`, and `report_date`.
+
+  Ratings are assigned by upside to blended target: ≥25% → 买入, ≥10% → 增持, ≥−10% → 持有, else → 减持.
+</ResponseField>
+
+<ResponseField name="executive_summary" type="string">
+  One-paragraph Chinese-language summary citing company name, code, rating, target price, upside, and latest ROE.
+</ResponseField>
+
+<ResponseField name="investment_thesis" type="list">
+  List of up to 5 thesis pillars, each with `pillar` (name), `evidence` (specific data point), and `weight` (`High`/`Medium`/`Low`). Pillars are derived automatically from features (ROE, moat score, revenue growth, net margin, FCF).
+</ResponseField>
+
+<ResponseField name="key_risks" type="list">
+  Up to 5 risk items, each with `risk`, `severity`, and `detail`. Triggered by: debt_ratio &gt;60%, roe_5y_min &lt;5%, pe &gt;60, negative FCF, weak 60-day momentum.
+</ResponseField>
+
+<ResponseField name="valuation_bridge" type="list">
+  Each entry has `method`, `value` (implied price in RMB), and `rationale`. Ends with a `"Blended"` entry averaging all methods.
+</ResponseField>
+
+<ResponseField name="financial_snapshot" type="dict">
+  Last 5 years of `revenue_history_yi`, `net_profit_history_yi`, and `roe_history`.
+</ResponseField>
+
+### Example
+
+```python
+from lib.fin_models import compute_dcf, build_comps_table
+from lib.stock_features import extract_features
+from lib.research_workflow import build_initiating_coverage
+
+features = extract_features(raw_data, dims)
+dcf = compute_dcf(features)
+comps = build_comps_table(target_dict, peer_list)
+
+report = build_initiating_coverage(features, raw_data, dcf_result=dcf, comps_result=comps)
+print(report["headline"]["rating"])        # e.g. "增持 (Outperform)"
+print(report["headline"]["target_price"])  # blended target in RMB
+print(report["executive_summary"])
+```
+
+---
+
+## `build_earnings_analysis`
+
+```python
+def build_earnings_analysis(
+    features: dict,
+    raw_data: dict,
+    consensus: dict | None = None,
+) -> dict
+```
+
+Post-earnings update that compares the latest reported quarter to sell-side consensus estimates, tagging each as beat, in-line, or miss. Derives year-over-year growth and a thesis impact assessment.
+
+### Parameters
+
+<ParamField path="features" type="dict" required>
+  Standardized features dict. Not directly read — used for fallback context.
+</ParamField>
+
+<ParamField path="raw_data" type="dict" required>
+  Reads `1_financials` (for `revenue_history` and `net_profit_history`) and `6_research` (for `consensus_rev_yi`, `consensus_ni_yi`).
+</ParamField>
+
+<ParamField path="consensus" type="dict">
+  Optional override with keys `rev` and `ni` (in 亿元). If omitted, consensus is pulled from `6_research` dim; if still unavailable, defaults to 95% of latest reported values.
+</ParamField>
+
+### Returns
+
+<ResponseField name="headline" type="string">
+  Summary line, e.g. `"双超预期：营收 +3.2% / 净利 +5.1%"` or `"双不及：营收 -4.1% / 净利 -6.2%"`.
+</ResponseField>
+
+<ResponseField name="beat_miss" type="dict">
+  `revenue_vs_consensus_pct`, `revenue_tag`, `net_profit_vs_consensus_pct`, `net_profit_tag`. Tags are `🟢 大幅超预期` (≥5%), `🟢 小幅超预期` (2-5%), `⚪ 基本符合` (±2%), `🟠 小幅不及`, `🔴 大幅不及`.
+</ResponseField>
+
+<ResponseField name="thesis_impact" type="string">
+  `"💪 强化看多"`, `"⚠️ 削弱看多"`, or `"⚪ 保持观点"`.
+</ResponseField>
+
+<ResponseField name="latest" type="dict">
+  `revenue_yi`, `net_profit_yi`, `revenue_yoy_pct`, `net_profit_yoy_pct` for the latest reported period.
+</ResponseField>
+
+### Example
+
+```python
+result = build_earnings_analysis(features, raw_data)
+print(result["headline"])
+print(result["beat_miss"]["net_profit_tag"])
+
+# Pass explicit consensus if you have broker estimates
+result = build_earnings_analysis(
+    features, raw_data,
+    consensus={"rev": 14.5, "ni": 2.1}
+)
+```
+
+---
+
+## `build_catalyst_calendar`
+
+```python
+def build_catalyst_calendar(features: dict, raw_data: dict) -> dict
+```
+
+Builds a forward-looking event timeline by combining historical events from `15_events`, forward catalysts, and a standard research calendar (earnings dates, shareholder meetings, industry conferences, FOMC). Events are tagged by category and impact level.
+
+### Parameters
+
+<ParamField path="features" type="dict" required>
+  Standardized features dict (used for contextual interpretation of event impact).
+</ParamField>
+
+<ParamField path="raw_data" type="dict" required>
+  Reads from `15_events` dimension: `event_timeline`, `recent_news`, `recent_notices`, `catalyst`, and `warnings` fields. Accepts events as dicts `{date, title, body}` or plain strings with optional `"YYYY-MM-DD · title"` format.
+</ParamField>
+
+### Returns
+
+<ResponseField name="events" type="list">
+  Chronologically sorted list of events. Each entry has `date`, `event`, `category` (`past`/`forward`/`earnings`/`corporate`/`industry`/`macro`/`risk`), and `impact` (`high`/`medium`/`low`).
+</ResponseField>
+
+<ResponseField name="high_impact_count" type="int">
+  Number of events tagged as high-impact.
+</ResponseField>
+
+<ResponseField name="next_30d" type="list">
+  Subset of events occurring within 30 days of the run date.
+</ResponseField>
+
+<ResponseField name="past_event_count" type="int">
+  Number of historical events extracted from `15_events`.
+</ResponseField>
+
+### Example
+
+```python
+calendar = build_catalyst_calendar(features, raw_data)
+print(f"{calendar['high_impact_count']} high-impact events")
+
+for ev in calendar["next_30d"]:
+    print(f"{ev['date']} [{ev['impact']}] {ev['event']}")
+```
+
+---
+
+## `build_thesis_tracker`
+
+```python
+def build_thesis_tracker(features: dict, raw_data: dict, direction: str = "long") -> dict
+```
+
+Running investment thesis scorecard with 5 pre-defined pillars. Checks each pillar against current feature values and computes an overall conviction level and recommended action.
+
+### Parameters
+
+<ParamField path="features" type="dict" required>
+  Evaluated against: `rev_growth_3y` (&gt;15%), `roe_last` (&gt;15%), `stage_num` (==2), `pe` (&lt;40), `fcf_positive` (True).
+</ParamField>
+
+<ParamField path="raw_data" type="dict" required>
+  Reads `1_financials` and `2_kline` for pillar current-status values.
+</ParamField>
+
+<ParamField path="direction" type="string">
+  `"long"` (default) or `"short"`. Currently used as metadata; all 5 pillars are framed as long-thesis checks.
+</ParamField>
+
+### Returns
+
+<ResponseField name="pillars" type="list">
+  5 pillar objects, each with: `pillar` (name), `original_target`, `current_status` (formatted value from features), `trend` (`stable`/`concerning`/`watch`), and `verdict` (`✅` or `⚠️`).
+</ResponseField>
+
+<ResponseField name="thesis_intact_pct" type="float">
+  Percentage of pillars passing (0–100).
+</ResponseField>
+
+<ResponseField name="conviction" type="string">
+  `"High"` (&gt;=80%), `"Medium"` (60-79%), `"Low"` (40-59%), or `"Broken"` (&lt;40%).
+</ResponseField>
+
+<ResponseField name="recommended_action" type="string">
+  `"Hold / Add"`, `"Hold"`, `"Trim / Review"`, or `"Exit"`.
+</ResponseField>
+
+### Example
+
+```python
+tracker = build_thesis_tracker(features, raw_data)
+print(f"Thesis intact: {tracker['thesis_intact_pct']}%")
+print(f"Conviction: {tracker['conviction']} → {tracker['recommended_action']}")
+
+for p in tracker["pillars"]:
+    print(f"  {p['verdict']} {p['pillar']}: {p['current_status']}")
+```
+
+---
+
+## `run_idea_screen`
+
+```python
+def run_idea_screen(features: dict, style: str = "quality") -> dict
+```
+
+Runs one of five quantitative screens against the stock's standardized features. Returns a pass/fail report for each screen criterion with an overall pass rate.
+
+### Parameters
+
+<ParamField path="features" type="dict" required>
+  Standardized features dict from `extract_features()`. Which keys are checked depends on the `style` selected.
+</ParamField>
+
+<ParamField path="style" type="string">
+  Screen style. Must be one of:
+
+  | Style | Criteria |
+  |-------|----------|
+  | `"value"` | PE &lt;15, PB &lt;1.5, dividend yield &gt;3%, FCF positive, debt_ratio &lt;50% |
+  | `"growth"` | Revenue growth &gt;15%, EPS growth &gt;20%, gross margin expanding, ROE &gt;15% |
+  | `"quality"` | ROE &gt;=15% for 4 of 5 years, net margin &gt;15%, FCF positive, debt_ratio &lt;50%, moat &gt;=28/40 |
+  | `"gulp"` | PEG &lt;1.5, revenue growth &gt;15%, ROE &gt;15%, Stage 2 |
+  | `"short"` | PE &gt;60, revenue declining, ROE &lt;5%, debt_ratio &gt;70% |
+</ParamField>
+
+### Returns
+
+<ResponseField name="checks" type="list">
+  List of `{criterion, pass}` objects — one per screen criterion.
+</ResponseField>
+
+<ResponseField name="passed" type="int">
+  Number of criteria passed.
+</ResponseField>
+
+<ResponseField name="pass_rate_pct" type="float">
+  `passed / total × 100`.
+</ResponseField>
+
+<ResponseField name="fits_screen" type="bool">
+  `True` if `pass_rate_pct ≥ 70`.
+</ResponseField>
+
+<ResponseField name="verdict" type="string">
+  `🟢 命中 {style} 筛选` or `🟡 部分命中 ({passed}/{total})`.
+</ResponseField>
+
+### Example
+
+```python
+# Run all 5 screens to find where this stock fits best
+for style in ["value", "growth", "quality", "gulp", "short"]:
+    result = run_idea_screen(features, style=style)
+    print(f"{style:8} → {result['passed']}/{result['total']} ({result['pass_rate_pct']:.0f}%)")
+
+# Detailed check for quality screen
+quality = run_idea_screen(features, style="quality")
+for check in quality["checks"]:
+    status = "✅" if check["pass"] else "❌"
+    print(f"  {status} {check['criterion']}")
+```
+
+---
+
+## `build_morning_note`
+
+```python
+def build_morning_note(features: dict, raw_data: dict) -> dict
+```
+
+Tight morning-desk briefing covering the top call, recommendation, and four structured bullets (price/technicals/capital flows/sentiment). Designed for a coverage analyst's daily update.
+
+### Parameters
+
+<ParamField path="features" type="dict" required>
+  Uses `stage_num` and `pe` for the top call logic.
+</ParamField>
+
+<ParamField path="raw_data" type="dict" required>
+  Reads from `0_basic` (price, PE), `2_kline` (stage, ma_align), `16_lhb` (LHB count), and `17_sentiment` (thermometer, sentiment label).
+</ParamField>
+
+### Returns
+
+<ResponseField name="top_call" type="string">
+  One-line call, e.g. `"水晶光电 · Stage 2 上升，PE 28 合理 → 关注"`.
+</ResponseField>
+
+<ResponseField name="recommendation" type="string">
+  `"关注仓位建立"`, `"等待回踩"`, or `"无明确信号"`.
+</ResponseField>
+
+<ResponseField name="bullets" type="list">
+  4 structured bullets: price/PE, stage/MA alignment, LHB count/capital flow, sentiment heat/label.
+</ResponseField>
+
+---
+
+## `build_sector_overview`
+
+```python
+def build_sector_overview(features: dict, raw_data: dict) -> dict
+```
+
+Sector-level summary covering TAM, growth rate, lifecycle stage, value chain (upstream/downstream), and peer competitive map. Reads from the `7_industry`, `4_peers`, and `5_chain` dimensions.
+
+### Parameters
+
+<ParamField path="features" type="dict" required>
+  Used for fallback `industry` name if `7_industry` dim is empty.
+</ParamField>
+
+<ParamField path="raw_data" type="dict" required>
+  Reads `7_industry` (TAM, growth, lifecycle), `4_peers` (peer_table or peer_comparison list), and `5_chain` (upstream, main_business_breakdown, downstream).
+</ParamField>
+
+### Returns
+
+<ResponseField name="market_size" type="dict">
+  `{tam, growth, lifecycle}` from the `7_industry` dimension.
+</ResponseField>
+
+<ResponseField name="value_chain" type="dict">
+  `{upstream, company, downstream}` lists from `5_chain`.
+</ResponseField>
+
+<ResponseField name="competitive_map" type="list">
+  Peer list from `4_peers`, used for the competitive landscape visualization.
+</ResponseField>
+
+<ResponseField name="peer_count" type="int">
+  Number of peers identified in the peer table.
+</ResponseField>

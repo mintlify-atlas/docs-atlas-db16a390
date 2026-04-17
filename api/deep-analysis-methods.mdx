@@ -1,0 +1,100 @@
+---
+title: "deep_analysis_methods: IC Memo, DD, and Porter"
+description: "lib.deep_analysis_methods: IC memo, Porter 5 Forces + BCG, DD checklist (21 items), unit economics, value creation plan, and portfolio rebalance functions."
+---
+
+The `lib.deep_analysis_methods` module implements six institutional decision-making tools adapted from private equity, investment banking, and wealth management practice. All functions accept a `features` dict (from `stock_features.extract_features()`) and a `raw_data` dict.
+
+```python
+from lib.deep_analysis_methods import (
+    build_ic_memo,
+    build_unit_economics,
+    build_value_creation_plan,
+    build_dd_checklist,
+    build_competitive_analysis,
+    build_portfolio_rebalance,
+)
+```
+
+## Functions
+
+### `build_ic_memo(features, raw_data, dcf_result=None, comps_result=None, thesis_pillars=None)`
+
+Generate a structured Investment Committee memo with 8 chapters and three return scenarios.
+
+<ParamField path="features" type="dict" required>
+  Standardized features from `extract_features()`.
+</ParamField>
+<ParamField path="raw_data" type="dict" required>
+  Full raw_data.json dict.
+</ParamField>
+<ParamField path="dcf_result" type="dict">
+  Optional DCF output from `fin_models.compute_dcf()` — used to populate valuation chapter.
+</ParamField>
+<ParamField path="comps_result" type="dict">
+  Optional comps output from `fin_models.build_comps_table()`.
+</ParamField>
+<ParamField path="thesis_pillars" type="list">
+  Optional list of thesis pillar dicts from `research_workflow.build_thesis_tracker()`.
+</ParamField>
+
+**Returns** dict with 8 chapters: executive summary, company overview, industry & market, financial analysis, valuation, key risks, investment thesis, and recommendation. Includes Bull/Base/Bear scenarios with probability-weighted returns.
+
+### `build_unit_economics(features, raw_data)`
+
+Decompose unit economics — LTV/CAC for consumer businesses, or gross margin bridge for industrial/manufacturing.
+
+<ParamField path="features" type="dict" required>Standardized features dict.</ParamField>
+<ParamField path="raw_data" type="dict" required>Full raw_data.json dict.</ParamField>
+
+**Returns** dict with revenue per unit, cost structure, contribution margin, and break-even analysis.
+
+### `build_value_creation_plan(features, raw_data)`
+
+EBITDA bridge showing how management can create value from current state to target state.
+
+<ParamField path="features" type="dict" required>Standardized features dict.</ParamField>
+<ParamField path="raw_data" type="dict" required>Full raw_data.json dict.</ParamField>
+
+**Returns** dict with current EBITDA, target EBITDA, and value levers (revenue growth, margin expansion, multiple re-rating).
+
+### `build_dd_checklist(features, raw_data)`
+
+Generate a due diligence checklist across 5 workflows, 21 items total, with auto-marked completion status.
+
+<ParamField path="features" type="dict" required>Standardized features dict.</ParamField>
+<ParamField path="raw_data" type="dict" required>Full raw_data.json dict.</ParamField>
+
+**Returns** dict with 5 workflow sections:
+
+| Workflow | Items | Focus |
+|---|---|---|
+| Business model | 4 | Revenue streams, moat, customer concentration |
+| Financial integrity | 5 | Earnings quality, cash flow, accruals |
+| Management quality | 4 | Track record, alignment, capital allocation |
+| Competitive position | 4 | Market share, barriers, industry structure |
+| Valuation | 4 | Multiple context, safety margin, scenario analysis |
+
+Each item has `status` (`pass` / `flag` / `missing`) and a `finding` string.
+
+### `build_competitive_analysis(features, raw_data)`
+
+Porter 5 Forces analysis combined with BCG Matrix positioning.
+
+<ParamField path="features" type="dict" required>Standardized features dict.</ParamField>
+<ParamField path="raw_data" type="dict" required>Full raw_data.json dict.</ParamField>
+
+**Returns** dict with:
+- `porter`: Five forces scored 1-5 (threat of new entrants, supplier power, buyer power, substitutes, rivalry)
+- `bcg`: BCG quadrant (`star`, `cash_cow`, `question_mark`, `dog`) based on market growth vs relative share
+
+### `build_portfolio_rebalance(features, raw_data, current_weight=None, target_weight=None)`
+
+Portfolio weighting and rebalance recommendations.
+
+<ParamField path="features" type="dict" required>Standardized features dict.</ParamField>
+<ParamField path="raw_data" type="dict" required>Full raw_data.json dict.</ParamField>
+<ParamField path="current_weight" type="float">Current portfolio weight for this position (0-1).</ParamField>
+<ParamField path="target_weight" type="float">Target portfolio weight (0-1).</ParamField>
+
+**Returns** dict with position sizing recommendation, conviction score, and rebalance action (`add`, `hold`, `trim`, `exit`).

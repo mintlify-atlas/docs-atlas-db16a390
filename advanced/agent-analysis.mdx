@@ -1,0 +1,158 @@
+---
+title: "Writing agent_analysis.json for closed-loop analysis"
+description: "Write agent_analysis.json to let genuine AI judgment override the mechanical rule engine in dim_commentary, Great Divide, buy zones, and core conclusion."
+---
+
+`agent_analysis.json` is the key file that closes the loop between data collection and report generation. Fields you write here take priority over the rule engine's mechanical output — allowing genuine investment judgment to inform every section of the final report. Without this file, `stage2()` falls back to pure rule-engine output: mechanical scores without context, reasoning, or narrative judgment.
+
+## Where to write it
+
+```
+.cache/{ticker}/agent_analysis.json
+```
+
+For example, for 贵州茅台: `.cache/600519.SH/agent_analysis.json`
+
+## The HARD-GATE
+
+`stage2()` checks for `agent_reviewed: true` before generating the synthesis. If this flag is missing or false, the script prints a warning and degrades to mechanical mode.
+
+<Warning>
+Do not run `stage2()` until `agent_analysis.json` exists in `.cache/{ticker}/` and `agent_reviewed` is set to `true`. The entire point of UZI-Skill is agent-driven judgment — skipping this step produces a report indistinguishable from a rule engine running alone.
+</Warning>
+
+## Full JSON schema
+
+```json
+{
+  "agent_reviewed": true,
+  "dim_commentary": {
+    "0_basic": "Your qualitative commentary on basic data...",
+    "1_financials": "ROE from 18% to 11.8%, main reason is...",
+    "2_kline": "Stage 2 but approaching 60-day high at -5%..."
+  },
+  "panel_insights": "Overall observations about the 51-investor jury...",
+  "great_divide_override": {
+    "punchline": "A compelling, shareable conflict statement with specific numbers",
+    "bull_say_rounds": ["Round 1 bull argument", "Round 2", "Round 3"],
+    "bear_say_rounds": ["Round 1 bear argument", "Round 2", "Round 3"]
+  },
+  "narrative_override": {
+    "core_conclusion": "2-sentence verdict with a specific stance",
+    "risks": ["Risk 1 with specific number/event", "Risk 2"],
+    "buy_zones": {
+      "value": {"price": 3.85, "rationale": "PB 0.8x · historical floor + NAV discount"},
+      "growth": {"price": 4.10, "rationale": "Pre-restructuring play price"},
+      "technical": {"price": 4.25, "rationale": "MA120 support · needs volume confirmation"},
+      "youzi": {"price": 4.50, "rationale": "A-share sector rotation entry point"}
+    }
+  }
+}
+```
+
+## Field priority table
+
+When `stage2()` runs `generate_synthesis()`, it reads `agent_analysis.json` and merges it into `synthesis.json`. Agent-written fields always win:
+
+| `agent_analysis.json` field | What it overrides in `synthesis.json` |
+|---|---|
+| `dim_commentary` | Replaces script-generated placeholder commentary for each dimension |
+| `panel_insights` | Written directly to synthesis panel summary |
+| `great_divide_override.punchline` | Replaces the script-generated headline for the bull/bear debate |
+| `great_divide_override.bull_say_rounds` | Replaces all three rounds of bull arguments |
+| `great_divide_override.bear_say_rounds` | Replaces all three rounds of bear arguments |
+| `narrative_override.core_conclusion` | Replaces the script-generated conclusion |
+| `narrative_override.risks` | Replaces the low-score-dimension risk list |
+| `narrative_override.buy_zones` | Replaces the script-calculated buy zone prices |
+
+<Note>
+If you write directly to `synthesis.json`, `stage2()` will overwrite your changes. Always write to `agent_analysis.json` — the merge happens automatically.
+</Note>
+
+## Sub-agent workflow for investor role-play
+
+The recommended approach is to spawn 4 parallel sub-agents, one per investor group. Each sub-agent role-plays their assigned investors against the stock's data:
+
+<CardGroup cols={2}>
+  <Card title="Agent 1 · Value + Growth">
+    Buffett / Graham / Fisher / Munger / Templeton / Klarman + Lynch / O'Neil / Thiel / Cathie Wood
+
+    **10 investors** — focus on ROE, moat, PEG, disruptive potential
+  </Card>
+  <Card title="Agent 2 · Macro + Technical">
+    Soros / Dalio / Howard Marks / Druckenmiller / Robertson + Livermore / Minervini / Darvas / Gann
+
+    **9 investors** — focus on rate cycle, MA alignment, volume, Stage
+  </Card>
+  <Card title="Agent 3 · China Value + Quant">
+    Duan Yongping / Zhang Kun / Zhu Shaoxing / Xie Zhiyu / Feng Liu / Deng Xiaofeng + Simons / Thorp / Shaw
+
+    **9 investors** — focus on business quality, management, factor exposure
+  </Card>
+  <Card title="Agent 4 · A-share Day Traders">
+    23 investors including Zhang Mengzhu, Zhao Laoge, Foshan Shadowless Kick, Beijing Trader, Xin Duoduo...
+
+    **Only for A-shares** — skip entirely for HK/US stocks
+  </Card>
+</CardGroup>
+
+Each investor outputs: `signal` (bullish/bearish/neutral/skip), `score` (0–100), `headline` (must cite a specific number), and `reasoning` (2–3 sentences).
+
+## Quality requirements for great_divide punchline
+
+The punchline is the single most visible line in the report — it appears on the share card and is designed to be forwarded as-is.
+
+**Requirements:**
+- Must contain at least one specific number
+- Must express a genuine conflict (not vague "worth watching")
+- Must be usable as a standalone sentence without additional context
+
+```
+✅ "DCF says overvalued 28%, but LBO shows PE buyer IRR still at 21% — this divergence is worth unpacking"
+❌ "Valuation is reasonable, fundamentals look good"
+```
+
+## Example: complete agent_analysis.json
+
+This is a real example for a construction conglomerate (宁波建工):
+
+```json
+{
+  "agent_reviewed": true,
+  "dim_commentary": {
+    "0_basic": "Municipal construction SOE, main business in civil engineering and residential building. Small-cap, stable revenue but razor-thin margins (1.2%) — typical low-margin infrastructure stock.",
+    "1_financials": "ROE below 8%, declining for 3 consecutive years. Cash flow volatile, accounts receivable as % of revenue elevated — collection risk is real.",
+    "2_kline": "Bearish MA alignment, MACD death cross, volume contraction. Classic downtrend, does not meet Stage 2 conditions."
+  },
+  "panel_insights": "Of 51 investors, value investors are unanimously bearish (ROE too low + no moat). Day traders are neutral (local SOE restructuring angle but sector not hot enough). Only a few contrarian investors give a neutral-to-slightly-bullish reading. Overall consensus at 32% — weak.",
+  "great_divide_override": {
+    "punchline": "DCF says overvalued 23%, but SOE restructuring expectations leave LBO IRR at 18% — this conflict is worth watching.",
+    "bull_say_rounds": [
+      "Local SOE consolidation + regional debt restructuring beneficiary — valuation has upside optionality",
+      "PB only 0.9x, at historical bottom range — sufficient margin of safety",
+      "Composite score 62 — if the SOE story lands, this could double"
+    ],
+    "bear_say_rounds": [
+      "ROE declining for 3 consecutive years, infrastructure gross margin of 8% is a ceiling",
+      "Accounts receivable / revenue > 60% — collection is a survival question",
+      "Composite score 35 — low-quality assets don't justify the risk"
+    ]
+  },
+  "narrative_override": {
+    "core_conclusion": "宁波建工 · 48 pts · Cautious. Typical local infrastructure stock — ROE below 8%, gross margin 8%, story relies on SOE restructuring. Of 51 investors, 12 bullish, 29 bearish. DCF overvalued 23%, but LBO IRR 18% — speculative value exists but risks are larger.",
+    "risks": [
+      "ROE declining continuously, below 8% for 3 consecutive years",
+      "Accounts receivable concentration too high, collection cycle lengthening",
+      "Local fiscal pressure passing through to project payment delays",
+      "Industry competition intensifying, contract bid price compression",
+      "Residential construction segment dragged by property sector downturn"
+    ],
+    "buy_zones": {
+      "value": {"price": 3.85, "rationale": "PB 0.8x · historical floor + NAV discount"},
+      "growth": {"price": 4.10, "rationale": "Pre-SOE-restructuring speculative entry"},
+      "technical": {"price": 4.25, "rationale": "MA120 support · needs volume confirmation"},
+      "youzi": {"price": 4.50, "rationale": "SOE sector rotation short-term entry point"}
+    }
+  }
+}
+```

@@ -1,0 +1,427 @@
+---
+title: "fin_models: DCF, Comps, LBO, and 3-Statement models"
+description: "lib.fin_models: compute_dcf, build_comps_table, project_three_stmt, quick_lbo, accretion_dilution — five valuation models with A-share default parameters."
+---
+
+The `lib.fin_models` module implements five institutional valuation models. All functions accept a standardized `features` dict (from `stock_features.extract_features()`) and an optional `assumptions` dict for parameter overrides. Every function returns a structured dict that includes a `methodology_log` — a step-by-step audit trail of every intermediate calculation so the report can cite exactly why a number is what it is.
+
+```python
+from lib.fin_models import compute_dcf, build_comps_table, project_three_stmt, quick_lbo, accretion_dilution
+```
+
+A-share defaults used across all models:
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| Risk-free rate (`rf`) | 2.5% | 10Y Chinese government bond yield |
+| Equity risk premium (`erp`) | 6.0% | Historical A-share ERP |
+| Beta (`beta`) | 1.00 | Market beta |
+| Tax rate (`tax`) | 25% | Standard; 15% for 高新 tech companies |
+| Terminal growth (`terminal_g`) | 2.5% | Approx. long-term nominal GDP |
+
+---
+
+## `compute_dcf`
+
+```python
+def compute_dcf(features: dict, assumptions: dict | None = None) -> dict
+```
+
+Two-stage discounted cash flow model with WACC decomposition and a 5×5 sensitivity table (WACC ±100 bp × terminal g ±50 bp). Stage 1 is a high-growth explicit period; Stage 2 is a transitional period that feeds into a Gordon Growth terminal value.
+
+### Parameters
+
+<ParamField path="features" type="dict" required>
+  Standardized features dict from `extract_features()`. Required keys:
+  - `fcf_latest_yi` — latest free cash flow in 亿元 (falls back to revenue × net_margin × 0.8, then market_cap × 5%)
+  - `revenue_latest_yi` — latest annual revenue in 亿元
+  - `net_margin` — net margin in percent
+  - `market_cap_yi` — market capitalization in 亿元
+  - `shares_outstanding_yi` — shares outstanding in 亿股
+  - `total_debt_yi`, `cash_yi` — for EV-to-equity bridge (optional)
+  - `price` — current share price in RMB
+</ParamField>
+
+<ParamField path="assumptions" type="dict">
+  Optional overrides for DCF model parameters. Supported keys:
+
+  | Key | Default | Description |
+  |-----|---------|-------------|
+  | `stage1_growth` | `0.10` | High-growth phase annual growth rate |
+  | `stage2_growth` | `0.05` | Transitional phase annual growth rate |
+  | `stage1_years` | `5` | Number of years in Stage 1 |
+  | `stage2_years` | `5` | Number of years in Stage 2 |
+  | `terminal_g` | `0.025` | Gordon Growth terminal growth rate |
+  | `beta` | `1.00` | Equity beta for CAPM |
+  | `tax` | `0.25` | Corporate tax rate |
+  | `target_debt_ratio` | `0.30` | Debt weight in WACC calculation |
+</ParamField>
+
+### Returns
+
+<ResponseField name="method" type="string">
+  Always `"DCF (2-stage + Gordon Growth terminal)"`.
+</ResponseField>
+
+<ResponseField name="wacc_breakdown" type="dict">
+  Full WACC decomposition: `wacc`, `cost_of_equity`, `after_tax_kd`, `equity_weight`, `debt_weight`, and `inputs`.
+</ResponseField>
+
+<ResponseField name="projected_fcf_yi" type="list">
+  Projected free cash flows for each explicit year (Stage 1 + Stage 2) in 亿元.
+</ResponseField>
+
+<ResponseField name="pv_explicit_yi" type="float">
+  Present value of the explicit forecast period in 亿元.
+</ResponseField>
+
+<ResponseField name="terminal_value_yi" type="float">
+  Undiscounted terminal value at end of explicit period.
+</ResponseField>
+
+<ResponseField name="enterprise_value_yi" type="float">
+  EV = PV(explicit FCF) + PV(terminal value).
+</ResponseField>
+
+<ResponseField name="intrinsic_per_share" type="float">
+  Equity value per share in RMB after subtracting net debt.
+</ResponseField>
+
+<ResponseField name="safety_margin_pct" type="float">
+  `(intrinsic_per_share - current_price) / current_price × 100`. Positive means undervalued.
+</ResponseField>
+
+<ResponseField name="verdict" type="string">
+  Plain-language verdict: `🟢 深度低估` (≥30%), `🟡 略微低估` (15-30%), `⚪ 基本合理` (±15%), `🟠 略微高估`, or `🔴 明显高估`.
+</ResponseField>
+
+<ResponseField name="sensitivity_table" type="dict">
+  5×5 table of per-share intrinsic values across WACC ±2% (rows) and terminal g ±1% (columns). Contains `wacc_axis`, `g_axis`, `values_per_share`, and `center_cell`.
+</ResponseField>
+
+<ResponseField name="methodology_log" type="list">
+  Step-by-step audit trail of WACC calculation, FCF projection, discounting, and equity bridge.
+</ResponseField>
+
+### Example
+
+```python
+features = {
+    "price": 18.5,
+    "market_cap_yi": 260,
+    "shares_outstanding_yi": 14.0,
+    "revenue_latest_yi": 52,
+    "net_margin": 12.5,
+    "total_debt_yi": 10,
+    "cash_yi": 40,
+    "fcf_latest_yi": 6.5,
+}
+
+result = compute_dcf(features)
+print(result["intrinsic_per_share"])   # e.g. 22.34
+print(result["safety_margin_pct"])     # e.g. +20.8
+print(result["verdict"])               # 🟡 略微低估
+
+# Override assumptions for a more aggressive growth scenario
+aggressive = compute_dcf(features, assumptions={"stage1_growth": 0.20, "beta": 1.2})
+```
+
+---
+
+## `build_comps_table`
+
+```python
+def build_comps_table(target: dict, peers: list[dict]) -> dict
+```
+
+Peer multiples benchmarking. Computes peer-universe statistics (min, P25, median, P75, max) for key trading multiples and positions the target stock against them. Derives implied prices from median PE and PB multiples.
+
+### Parameters
+
+<ParamField path="target" type="dict" required>
+  Dict representing the stock under analysis. Required keys: `name`, `ticker`, `pe`, `pb`, `ps`, `price`, `eps`, `bvps`. Optional: `ev_ebitda`, `ev_sales`, `revenue_yi`, `net_margin`, `roe`, `market_cap_yi`.
+</ParamField>
+
+<ParamField path="peers" type="list" required>
+  List of peer company dicts, each with the same schema as `target`. The function skips any peer whose metric is zero or missing for a given calculation. At least one peer is required; returns an error dict if the list is empty.
+</ParamField>
+
+### Returns
+
+<ResponseField name="peer_stats" type="dict">
+  Per-metric statistics dict. Each metric key (`pe`, `pb`, `ps`, `ev_ebitda`, `ev_sales`, `roe`, `net_margin`, `revenue_growth`) maps to `{min, p25, median, p75, max, mean, n}`.
+</ResponseField>
+
+<ResponseField name="target_percentile" type="dict">
+  Target's percentile rank (0–100) within the peer universe for each available metric.
+</ResponseField>
+
+<ResponseField name="implied_price" type="dict">
+  Implied prices derived from peer median multiples: `via_median_pe` (median PE × target EPS) and `via_median_pb` (median PB × target BVPS) where data permits.
+</ResponseField>
+
+<ResponseField name="valuation_verdict" type="string">
+  Summary verdict based on PE percentile: `🟢 便宜` (≤25th), `🟡 合理偏低`, `⚪ 合理偏高`, or `🔴 昂贵` (>75th).
+</ResponseField>
+
+### Example
+
+```python
+target = {"name": "水晶光电", "ticker": "002273.SZ", "pe": 28, "pb": 3.2,
+           "price": 18.5, "eps": 0.66, "bvps": 5.78, "roe": 11.4}
+
+peers = [
+    {"name": "蓝特光学", "ticker": "002446.SZ", "pe": 22, "pb": 2.8,
+     "price": 14.2, "eps": 0.65, "bvps": 5.07, "roe": 12.8},
+    {"name": "欧菲光", "ticker": "002456.SZ", "pe": 35, "pb": 2.1,
+     "price": 6.8, "eps": 0.19, "bvps": 3.24, "roe": 5.9},
+]
+
+result = build_comps_table(target, peers)
+print(result["peer_stats"]["pe"]["median"])       # peer median PE
+print(result["implied_price"]["via_median_pe"])   # median PE × target EPS
+print(result["valuation_verdict"])
+```
+
+---
+
+## `project_three_stmt`
+
+```python
+def project_three_stmt(features: dict, assumptions: dict | None = None) -> dict
+```
+
+Five-year linked income statement / balance sheet / cash flow projection. The three statements are internally connected: net income flows to OCF and retained equity; revenue drives COGS, opex, D&A, and capex via margin and ratio assumptions.
+
+### Parameters
+
+<ParamField path="features" type="dict" required>
+  Requires `revenue_latest_yi` as the base-year revenue anchor. Also uses `equity_yi`, `market_cap_yi`, and `pb` for balance sheet initialization.
+</ParamField>
+
+<ParamField path="assumptions" type="dict">
+  Optional overrides. Supported keys:
+
+  | Key | Default | Description |
+  |-----|---------|-------------|
+  | `revenue_growth_y1`–`y5` | `0.12, 0.10, 0.08, 0.06, 0.05` | Annual revenue growth per year |
+  | `gross_margin` | `0.35` | Gross margin (revenue - COGS) / revenue |
+  | `opex_pct_revenue` | `0.18` | Operating expenses as % of revenue |
+  | `tax_rate` | `0.25` | Corporate tax rate |
+  | `capex_pct_revenue` | `0.05` | Capex as % of revenue |
+  | `dep_pct_revenue` | `0.04` | D&A as % of revenue |
+  | `nwc_pct_revenue` | `0.10` | NWC change as % of revenue increment |
+</ParamField>
+
+### Returns
+
+<ResponseField name="income_statement" type="dict">
+  Lists of 5 annual values (in 亿元): `revenue`, `cogs`, `gross_profit`, `opex`, `ebit`, `tax`, `net_income`.
+</ResponseField>
+
+<ResponseField name="cash_flow" type="dict">
+  Lists of 5 annual values: `net_income`, `dep_amort`, `nwc_change`, `ocf`, `capex`, `fcf`.
+</ResponseField>
+
+<ResponseField name="balance_sheet" type="dict">
+  `equity_rollforward` — 5-year equity series reflecting retained earnings accumulation.
+</ResponseField>
+
+<ResponseField name="growth_path" type="list">
+  Human-readable revenue growth path, e.g. `["12%", "10%", "8%", "6%", "5%"]`.
+</ResponseField>
+
+### Example
+
+```python
+features = {"revenue_latest_yi": 52, "equity_yi": 92, "market_cap_yi": 260, "pb": 2.8}
+
+stmt = project_three_stmt(features)
+print(stmt["income_statement"]["net_income"])  # [n1, n2, n3, n4, n5] in 亿
+
+# Custom assumptions: higher growth, tech-company margins
+tech_assumptions = {
+    "revenue_growth_y1": 0.25,
+    "gross_margin": 0.55,
+    "tax_rate": 0.15,  # 高新技术企业 preferential rate
+}
+tech_stmt = project_three_stmt(features, tech_assumptions)
+```
+
+---
+
+## `quick_lbo`
+
+```python
+def quick_lbo(
+    features: dict,
+    entry_multiple: float = 8.0,
+    debt_multiple: float = 5.0,
+    exit_multiple: float = 8.0,
+    hold_years: int = 5,
+    ebitda_growth: float = 0.08,
+    interest_rate: float = 0.06,
+) -> dict
+```
+
+Private-equity style LBO test. Determines whether a PE buyer could earn a 20%+ IRR by acquiring the stock at the current implied valuation using standard leverage. Useful as a cross-check valuation anchor alongside DCF and comps.
+
+EBITDA is inferred from `features["ebitda_yi"]`; if unavailable, approximated from net income / 0.6, then revenue × 0.15.
+
+### Parameters
+
+<ParamField path="features" type="dict" required>
+  Requires `ebitda_yi` (preferred) or `revenue_latest_yi` + `net_margin` for EBITDA approximation.
+</ParamField>
+
+<ParamField path="entry_multiple" type="float">
+  Entry EV / EBITDA multiple. Default `8.0`.
+</ParamField>
+
+<ParamField path="debt_multiple" type="float">
+  Leverage: total debt as a multiple of entry EBITDA. Default `5.0`.
+</ParamField>
+
+<ParamField path="exit_multiple" type="float">
+  Exit EV / EBITDA multiple at end of hold period. Default `8.0`.
+</ParamField>
+
+<ParamField path="hold_years" type="int">
+  Investment hold period in years. Default `5`.
+</ParamField>
+
+<ParamField path="ebitda_growth" type="float">
+  Annual EBITDA growth rate during hold period. Default `0.08` (8%).
+</ParamField>
+
+<ParamField path="interest_rate" type="float">
+  Annual interest rate on acquisition debt. Default `0.06` (6%).
+</ParamField>
+
+### Returns
+
+<ResponseField name="entry_ev_yi" type="float">
+  Entry enterprise value in 亿元 (entry_multiple × EBITDA).
+</ResponseField>
+
+<ResponseField name="moic" type="float">
+  Multiple of invested capital: exit equity / entry equity.
+</ResponseField>
+
+<ResponseField name="irr_pct" type="float">
+  Annualized IRR as a percentage.
+</ResponseField>
+
+<ResponseField name="pass_pe_test" type="bool">
+  `True` if IRR ≥ 20% — meets standard PE return threshold.
+</ResponseField>
+
+<ResponseField name="verdict" type="string">
+  `🟢 PE 买方可赚 20%+ IRR`, `🟡 PE 买方 15-20% IRR`, or `🔴 低于 PE 收益门槛`.
+</ResponseField>
+
+<ResponseField name="debt_schedule" type="list">
+  Remaining debt at end of each year (including entry year), after FCF-based paydown.
+</ResponseField>
+
+### Example
+
+```python
+features = {"ebitda_yi": 10, "revenue_latest_yi": 52, "net_margin": 12.5}
+
+result = quick_lbo(features)
+print(result["irr_pct"])       # e.g. 18.4
+print(result["moic"])          # e.g. 2.27
+print(result["pass_pe_test"])  # False if IRR < 20%
+print(result["verdict"])
+
+# Aggressive scenario: 5x entry, 7x exit, 10% EBITDA growth
+lbo_bull = quick_lbo(features, entry_multiple=5.0, exit_multiple=7.0, ebitda_growth=0.10)
+```
+
+---
+
+## `accretion_dilution`
+
+```python
+def accretion_dilution(
+    acquirer: dict,
+    target: dict,
+    premium_pct: float = 0.30,
+    cash_pct: float = 0.50,
+    synergies_yi: float = 0.0,
+    new_debt_rate: float = 0.05,
+) -> dict
+```
+
+Merger model that computes pro-forma EPS and determines whether the acquisition is accretive or dilutive to the acquirer's earnings per share. Supports mixed consideration (cash + stock) and synergy assumptions.
+
+### Parameters
+
+<ParamField path="acquirer" type="dict" required>
+  Acquirer company data. Required keys: `name`, `shares_yi` (shares in 亿股), `price` (RMB), `eps`, `pe`, `net_income_yi`.
+</ParamField>
+
+<ParamField path="target" type="dict" required>
+  Target company data. Required keys: `name`, `shares_yi`, `price`, `net_income_yi`.
+</ParamField>
+
+<ParamField path="premium_pct" type="float">
+  Acquisition premium over target's current price. Default `0.30` (30%).
+</ParamField>
+
+<ParamField path="cash_pct" type="float">
+  Fraction of deal consideration paid in cash (remainder is stock). Default `0.50`.
+</ParamField>
+
+<ParamField path="synergies_yi" type="float">
+  Annual pre-tax synergies in 亿元 added to combined net income. Default `0.0`.
+</ParamField>
+
+<ParamField path="new_debt_rate" type="float">
+  Interest rate on cash consideration funded by new debt. Default `0.05` (5%).
+</ParamField>
+
+### Returns
+
+<ResponseField name="offer_price" type="float">
+  Offer price per target share in RMB (target price × (1 + premium_pct)).
+</ResponseField>
+
+<ResponseField name="pro_forma_eps" type="float">
+  Combined company EPS after the merger.
+</ResponseField>
+
+<ResponseField name="accretion_pct" type="float">
+  EPS change: `(pro_forma_eps - standalone_eps) / standalone_eps × 100`. Positive is accretive.
+</ResponseField>
+
+<ResponseField name="verdict" type="string">
+  `🟢 增厚` (&gt;3%), `⚪ 中性` (±3%), or `🔴 摊薄` (&lt;-3%).
+</ResponseField>
+
+<ResponseField name="new_shares_issued_yi" type="float">
+  New acquirer shares issued for stock portion of consideration (亿股).
+</ResponseField>
+
+### Example
+
+```python
+acquirer = {
+    "name": "A 公司", "shares_yi": 20.0, "price": 35.0,
+    "eps": 1.75, "pe": 20, "net_income_yi": 35.0
+}
+target = {
+    "name": "B 公司", "shares_yi": 8.0, "price": 22.0,
+    "net_income_yi": 8.0
+}
+
+result = accretion_dilution(acquirer, target, premium_pct=0.25, synergies_yi=2.0)
+print(result["offer_price"])      # 27.5
+print(result["accretion_pct"])    # e.g. +4.2 → 增厚
+print(result["verdict"])          # 🟢 增厚
+```
+
+<Warning>
+The model uses a 25% default tax rate when computing after-tax interest on cash consideration. For 高新技术企业 acquirers, pass `new_debt_rate` reflecting post-tax cost manually or note the after-tax adjustment in your memo.
+</Warning>

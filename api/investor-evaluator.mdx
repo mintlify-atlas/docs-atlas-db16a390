@@ -1,0 +1,115 @@
+---
+title: "investor_evaluator: 51-investor rule engine"
+description: "lib.investor_evaluator: evaluate() and evaluate_all() run 3-layer scoring (reality check, rule engine, synthesis) for any or all 51 investors."
+---
+
+The `lib.investor_evaluator` module executes the 51-investor rule engine. Each evaluation applies three layers: a reality check (known holdings, market scope, industry affinity), the quantified rule engine from `investor_criteria.py` (180 rules across all investors), and a composite synthesis. Results are fully auditable — every verdict cites which rules passed and failed.
+
+```python
+from lib.investor_evaluator import evaluate, evaluate_all, panel_summary
+```
+
+## Signal thresholds
+
+| Score | Signal |
+|---|---|
+| ≥ 65 | `bullish` |
+| 35–64 | `neutral` |
+| < 35 | `bearish` |
+| — | `skip` (investor doesn't cover this market/sector) |
+
+## Functions
+
+### `evaluate(investor_id, features)`
+
+Evaluate a single investor against one stock's features.
+
+<ParamField path="investor_id" type="str" required>
+  Lowercase investor identifier (e.g. `"buffett"`, `"soros"`, `"zhao_laoge"`). See `lib.investor_criteria.INVESTOR_RULES` for all valid IDs.
+</ParamField>
+
+<ParamField path="features" type="dict" required>
+  Standardized feature dict from `stock_features.extract_features()`.
+</ParamField>
+
+**Returns** a dict with this structure:
+
+```python
+{
+    "investor_id": "buffett",
+    "score": 62,                  # weighted rule pass rate, 0-100
+    "signal": "neutral",          # bullish | bearish | neutral | skip
+    "confidence": 78,             # coverage-adjusted confidence, 0-100
+    "weight_pass": 14,            # sum of weights of passed rules
+    "weight_total": 22,           # sum of all rule weights
+    "pass_rules": [
+        {"rule_id": "rule_roe_positive", "name": "ROE positive", "weight": 2, "msg": "ROE 11.8%"}
+    ],
+    "fail_rules": [
+        {"rule_id": "rule_roe_min_15pct", "name": "ROE ≥ 15%", "weight": 3, "msg": "ROE 11.8% < 15%"}
+    ],
+    "headline": "ROE 11.8% below 15% threshold; moat score 27/40",
+    "rationale": "Detailed multi-line reasoning..."
+}
+```
+
+### `evaluate_all(features)`
+
+Evaluate all 51 investors in one call.
+
+<ParamField path="features" type="dict" required>
+  Standardized feature dict from `stock_features.extract_features()`.
+</ParamField>
+
+**Returns** `dict[str, dict]` — investor ID → evaluation result for all 51 investors.
+
+```python
+results = evaluate_all(features)
+# results["buffett"]["score"]  → 62
+# results["cathie_wood"]["signal"]  → "bullish"
+```
+
+### `panel_summary(results)`
+
+Aggregate the 51 evaluation results into a panel summary.
+
+<ParamField path="results" type="dict[str, dict]" required>
+  The output of `evaluate_all()`.
+</ParamField>
+
+**Returns**:
+
+```python
+{
+    "bull_count": 12,
+    "bear_count": 29,
+    "neutral_count": 8,
+    "skip_count": 2,
+    "avg_score": 48.3,
+    "top_bulls": ["cathie_wood", "lynch", ...],   # top 5 by score
+    "top_bears": ["klarman", "graham", ...],       # bottom 5 by score
+}
+```
+
+## Investor IDs
+
+The 51 investors are organized into 7 groups:
+
+| Group | Style | Investor IDs |
+|---|---|---|
+| A | Classic Value | `buffett`, `graham`, `munger`, `fisher`, `templeton`, `klarman` |
+| B | Growth | `lynch`, `oneil`, `thiel`, `cathie_wood` |
+| C | Macro/Hedge | `soros`, `dalio`, `howard_marks`, `druckenmiller`, `robertson` |
+| D | Technical | `livermore`, `minervini`, `darvas`, `gann` |
+| E | China Value | `duan_yongping`, `zhang_kun`, `zhu_shaoxing`, `xie_zhiyu`, `feng_liu`, `deng_xiaofeng` |
+| F | A-Share Day Traders | `zhang_mengzhu`, `zhao_laoge`, and 21 more |
+| G | Quant | `simons`, `thorp`, `david_shaw` |
+
+<Note>
+  Group F (A-share day traders) returns `skip` for any non-A-share stock. All other groups evaluate globally.
+</Note>
+
+## Related modules
+
+- `lib.investor_criteria.INVESTOR_RULES` — The 180 rules dict keyed by investor ID
+- `lib.investor_knowledge` — Known holdings and market/industry affinity data used in the reality check layer

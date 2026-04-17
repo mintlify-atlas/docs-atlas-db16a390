@@ -1,0 +1,174 @@
+---
+title: "Install UZI-Skill on your AI platform"
+description: "UZI-Skill works with Claude Code, Codex, Cursor, Gemini CLI, OpenCode, Windsurf, and the plain CLI. Pick your platform and follow the steps below."
+---
+
+UZI-Skill supports six AI agent platforms plus a standalone CLI mode. The installation method differs by platform — some use plugin marketplaces, some use a natural-language prompt to the agent, and some use a direct git clone. Pick the tab for the platform you use.
+
+<Tabs>
+  <Tab title="Claude Code (Plugin)">
+    The fastest installation method. The Claude Code plugin marketplace handles everything.
+
+    Run these two commands inside Claude Code:
+
+    ```bash
+    /plugin marketplace add wbh604/UZI-Skill
+    /plugin install stock-deep-analyzer@uzi-skill
+    ```
+
+    Once installed, start your first analysis:
+
+    ```
+    /analyze-stock 贵州茅台
+    ```
+
+    The plugin registers all 14 slash commands (`/analyze-stock`, `/dcf`, `/comps`, `/lbo`, `/ic-memo`, and more) directly in the Claude Code command palette.
+  </Tab>
+
+  <Tab title="Claude Code (Skill)">
+    Use this method if you prefer the skill file approach or want to run the scripts directly.
+
+    Clone the repository and install dependencies:
+
+    ```bash
+    git clone https://github.com/wbh604/UZI-Skill.git
+    pip install -r UZI-Skill/requirements.txt
+    ```
+
+    Then install Playwright's Chromium browser (required for rendering the PNG share cards):
+
+    ```bash
+    playwright install chromium
+    ```
+
+    Tell Claude Code to analyze a stock by referencing the skill:
+
+    ```
+    Follow the workflow in UZI-Skill/skills/deep-analysis/SKILL.md and analyze 贵州茅台.
+    ```
+  </Tab>
+
+  <Tab title="Codex">
+    Paste this message to Codex and it will handle the full installation itself:
+
+    > Please follow https://raw.githubusercontent.com/wbh604/UZI-Skill/main/.codex/INSTALL.md to install UZI-Skill, then analyze 贵州茅台.
+
+    Codex reads the install instructions, clones the repo, installs Python dependencies, and starts the analysis — no manual steps required.
+
+    <Info>
+      Codex runs in a sandboxed environment. The `--no-browser` flag is set automatically so the report is saved to disk and the path is returned to you instead of opening a browser window.
+    </Info>
+  </Tab>
+
+  <Tab title="Cursor">
+    Install via Cursor's plugin system:
+
+    ```
+    /add-plugin stock-deep-analyzer
+    ```
+
+    Then trigger an analysis by telling Cursor:
+
+    ```
+    Analyze 贵州茅台
+    ```
+
+    Alternatively, clone the repo manually and tell Cursor:
+
+    > Clone https://github.com/wbh604/UZI-Skill, read AGENTS.md to understand how to use it, then analyze 贵州茅台.
+  </Tab>
+
+  <Tab title="Gemini CLI">
+    Install the UZI-Skill extension using the Gemini CLI extensions command:
+
+    ```bash
+    gemini extensions install https://github.com/wbh604/UZI-Skill
+    ```
+
+    Then run an analysis:
+
+    ```
+    /analyze-stock AAPL
+    ```
+  </Tab>
+
+  <Tab title="OpenCode">
+    Paste this message to OpenCode and it will handle the installation:
+
+    > Please follow https://raw.githubusercontent.com/wbh604/UZI-Skill/main/.opencode/INSTALL.md to install UZI-Skill, then analyze 贵州茅台.
+
+    OpenCode reads the install instructions from the raw GitHub URL, clones the repository, installs dependencies, and begins the analysis workflow.
+  </Tab>
+
+  <Tab title="CLI / Other agents">
+    Use this method for Windsurf, Devin, or any other agent — or to run the pipeline directly from the terminal without an agent.
+
+    Clone the repository and install dependencies:
+
+    ```bash
+    git clone https://github.com/wbh604/UZI-Skill.git
+    cd UZI-Skill
+    pip install -r requirements.txt
+    playwright install chromium
+    ```
+
+    Run a full analysis from the command line:
+
+    ```bash
+    python skills/deep-analysis/scripts/run_real_test.py AAPL
+    ```
+
+    For remote environments (no display, SSH, Docker):
+
+    ```bash
+    python run.py AAPL --no-browser
+    ```
+
+    To generate a public Cloudflare Tunnel URL so you can view the report on mobile:
+
+    ```bash
+    python run.py 贵州茅台 --remote
+    ```
+
+    For Windsurf, Devin, and similar agents, paste this prompt:
+
+    > Clone https://github.com/wbh604/UZI-Skill, read AGENTS.md to understand the workflow, install requirements.txt, then analyze 贵州茅台.
+  </Tab>
+</Tabs>
+
+## Python dependencies
+
+Running `pip install -r requirements.txt` installs these packages:
+
+| Package | Version | Purpose |
+|---|---|---|
+| `akshare` | ≥1.14.0 | A-share and HK stock data — financials, K-line, dragon-tiger list, north-bound flow |
+| `yfinance` | ≥0.2.40 | US and HK stock data — price history, fundamentals |
+| `baostock` | ≥0.8.9 | K-line fallback (official API, no key required) |
+| `pandas` | ≥2.0.0 | Data processing and tabular computations |
+| `requests` | ≥2.31.0 | HTTP fetching for East Money, Snowball, cninfo |
+| `mplfinance` | ≥0.12.10b0 | K-line candlestick PNG rendering (optional) |
+| `playwright` | ≥1.42.0 | Chromium-based screenshot rendering for share cards and war reports |
+| `rich` | ≥13.0.0 | Terminal color output and progress display |
+
+<Note>
+  After installing the Python packages, you must run `playwright install chromium` separately. This downloads the Chromium browser binary that Playwright uses to render the HTML report into PNG share cards. Without it the analysis still runs — only the PNG share cards are skipped.
+</Note>
+
+## Supported stock formats
+
+UZI-Skill resolves tickers across three markets:
+
+| Market | Example inputs |
+|---|---|
+| China A-share | `600519` · `600519.SH` · `002273.SZ` · `贵州茅台` · `水晶光电` |
+| Hong Kong | `00700.HK` · `00700` |
+| US | `AAPL` · `TSLA` · `NVDA` |
+
+All data sources are free with no API keys: akshare, yfinance, baostock, DuckDuckGo, East Money, Snowball, and cninfo. A multi-layer fallback chain switches sources automatically if one is unavailable.
+
+## After installation
+
+<Card title="Run your first stock analysis" icon="rocket" href="/quickstart">
+  Follow the quickstart guide to run a full analysis and understand what each stage of the pipeline does.
+</Card>

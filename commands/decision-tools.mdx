@@ -1,0 +1,166 @@
+---
+title: "Decision tools: due diligence, scans, and jury"
+description: "Four decision commands: /dd for due diligence, /quick-scan for 30-second verdict, /panel-only for jury view, and /scan-trap for 8-signal scam detection."
+---
+
+UZI-Skill includes four decision support commands for rapid assessment, scam detection, due diligence, and accessing the investor jury verdict without running a full analysis. Each command targets a specific decision need and returns results without the 5–8 minute runtime of the complete pipeline.
+
+## /dd
+
+Generates a PE/M&A-style Due Diligence checklist across five workflows covering 21 individual items, with auto-inferred completion status from available data.
+
+**Usage**
+
+```bash
+/dd 002273
+```
+
+**The 5 DD workflows**
+
+| Workflow | Items | What it checks |
+|---|---|---|
+| Financial DD | 5 | 5-year revenue, ROE, FCF, debt ratio, audit opinion |
+| Commercial DD | 4 | TAM, competitive landscape, customer concentration, supply chain |
+| Legal DD | 4 | Ownership structure, material litigation, related-party transactions, share pledges |
+| Operational DD | 4 | Economic moat, R&D investment, management quality, ESG |
+| Market DD | 4 | Policy environment, public sentiment, event risk, scam signals |
+
+**Output**
+
+Each item is marked with one of three statuses:
+
+- ✅ Auto-verified from available data
+- ⚪ Requires manual review
+- ❌ Data missing
+
+Summary line: `items_auto_verified / total_items` completion rate, plus `manual_review_required` count of remaining open items.
+
+**Example**
+
+```
+DD Checklist — Crystal Optech (002273.SZ)
+
+Financial DD:   ✅ Revenue  ✅ ROE  ✅ Debt  ✅ FCF  ⚪ Audit opinion
+Commercial DD:  ✅ TAM      ✅ Competition  ⚪ Customer conc.  ✅ Supply chain
+Legal DD:       ✅ Ownership  ⚪ Litigation  ⚪ Related-party  ✅ Pledges
+Operational DD: ✅ Moat  ⚪ R&D  ⚪ Management  ⚪ ESG
+Market DD:      ✅ Policy  ✅ Sentiment  ✅ Events  ✅ Scam signals
+
+15/21 auto-verified (71%) · 6 items require manual review
+```
+
+---
+
+## /quick-scan
+
+Delivers a 30-second rapid assessment using only five core data dimensions and the top 10 investors, without generating any HTML report.
+
+**Usage**
+
+```bash
+/quick-scan 002273
+```
+
+**What it does**
+
+Loads the fast mode of the deep-analysis skill, limiting data collection to approximately 12 fetcher calls:
+
+| Dimension | What it covers |
+|---|---|
+| Dim 0 — Basic | Company name, industry, market cap |
+| Dim 1 — Financials | Revenue, ROE, net margin, FCF |
+| Dim 2 — K-line | Technical stage, moving averages, MACD, volume |
+| Dim 10 — Valuation | P/E, P/B, EV/EBITDA |
+| Dim 18 — Trap signals | Scam and pump-and-dump detection (always runs) |
+
+The top 10 investors are evaluated: Buffett, Duan Yongping, Lynch, O'Neil, Cathie Wood, Howard Marks, Minervini, Zhang Mengzhu, Zhao Laoge, and Chen Xiaoqun.
+
+**Output**
+
+A concise Markdown response (no HTML file) containing:
+
+- One-sentence verdict
+- Overall score
+- 10-investor vote breakdown
+- Scam safety level
+- 1–2 key risks
+
+Target turnaround: 1–2 minutes.
+
+<Note>
+  `/quick-scan` intentionally skips dimensions 21 (catalyst calendar) and 22 (IC memo), and does not spawn sub-agent role-play for the full 51-investor panel. Use `/analyze-stock` when you need complete institutional analysis.
+</Note>
+
+---
+
+## /panel-only
+
+Runs only the 51-investor jury without full 22-dimension data collection, producing the complete investor panel report as an HTML output.
+
+**Usage**
+
+```bash
+/panel-only 600519
+```
+
+**What it does**
+
+Loads the `investor-panel` skill and executes a targeted run:
+
+1. Fetches basic data and financials (`fetch_basic.py`, `fetch_financials.py`)
+2. Each of the 51 investors applies their own methodology and scores the stock
+3. Outputs an HTML report focused exclusively on the panel module
+
+**Output**
+
+- 51-investor vote distribution chart (green = bullish, red = bearish, gray = neutral)
+- 7-school comparison: Classic Value / Growth / Macro-Hedge / Technical / China Value / A-Share Day Traders / Quant
+- **The Great Divide**: the two investors with the largest score gap debate head-to-head
+- Individual investor cards — expandable to show scoring logic, simulated commentary, and pixel avatar
+
+<Note>
+  `/panel-only` uses cached data if a recent run exists for the ticker. If no cache is available, it re-fetches the core dimensions before running the panel. The full 22-dimension collection and Task 2 dimension scoring are skipped, making this significantly faster than a complete analysis.
+</Note>
+
+---
+
+## /scan-trap
+
+Runs a dedicated scam and pump-and-dump detection scan using eight behavioral signals, returning a risk level and per-signal evidence.
+
+**Usage**
+
+```bash
+/scan-trap 002273
+```
+
+**What it does**
+
+Loads the `trap-detector` skill and evaluates the stock against eight signals derived from known manipulation patterns:
+
+| Signal | What it looks for |
+|---|---|
+| 1. Unusual price run-up | Abnormal recent price acceleration relative to fundamentals |
+| 2. Templated promotion language | Copy-paste recommendation scripts across multiple accounts |
+| 3. Paid community / livestream funnels | Referral links, VIP group invitations, "teacher" personas |
+| 4. Fundamentals vs. hype disconnect | High social buzz with weak or deteriorating financials |
+| 5. Abnormal K-line patterns | Price/volume coordination consistent with staged manipulation |
+| 6. "Guru" persona marketing | Stock influencers with track records that cannot be verified |
+| 7. Cross-platform coordinated promotion | Same narrative pushed simultaneously across multiple apps |
+| 8. Fake research / fabricated announcements | Reports or news that cannot be traced to official sources |
+
+**Output**
+
+- **Trap level**: Low / Medium / High / Critical
+- Evidence detail for each triggered signal
+- Clear recommendation to the user based on the risk level
+
+**Escalation rule**
+
+If the user's request mentions phrases like "a friend recommended," "someone in a group said," or "my teacher said to buy," the severity of any triggered signals is automatically escalated one level.
+
+**Example trigger words that escalate severity**: "朋友推荐" / "群里说" / "老师带" / "a friend told me" / "my trading group says"
+
+<Warning>
+  `/scan-trap` is a screening tool, not a definitive fraud determination. A "Low" result does not guarantee the stock is safe, and a "High" result does not prove manipulation. Use this command as an early-warning filter and verify findings through official disclosure channels (cninfo, HKEx, SEC EDGAR) before making any investment decision.
+</Warning>

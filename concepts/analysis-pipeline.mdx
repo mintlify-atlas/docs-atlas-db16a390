@@ -1,0 +1,198 @@
+---
+title: "The two-stage agent analysis pipeline"
+description: "How UZI-Skill's HARD-GATE pipeline separates mechanical data collection from the AI agent's genuine investment judgment between stages."
+---
+
+UZI-Skill runs a two-stage pipeline where scripts handle all data collection and computation, but the AI agent **must** perform genuine investment judgment between the stages. The pipeline is not a simple script runner — the HARD-GATE mechanism at the midpoint exists specifically to enforce that the agent role-plays each investor group, overrides mechanical skeleton scores with justified reasoning, and writes `agent_analysis.json` before Stage 2 can begin. Without this step, the report degrades to pure rule-engine output.
+
+## Stage 1 · Data collection and skeleton scoring
+
+Stage 1 runs automatically when you invoke `stage1()`. It completes four tasks in sequence:
+
+<Steps>
+  <Step title="Task 1 · 22-dimension data collection (4 parallel waves)">
+    Data is collected across four parallel waves to minimize wall-clock time. Serial execution across all 22 fetchers is explicitly prohibited.
+
+    - **Wave 1 (fast):** `basic`, `kline`, `financials`, `valuation`
+    - **Wave 2 (slow):** `research`, `events`, `macro`, `industry`, `materials`, `policy`, `sentiment`, `trap`
+    - **Wave 3 (special):** `fund_managers`, `similar_stocks`
+
+    Output: `.cache/{ticker}/raw_data.json`
+  </Step>
+
+  <Step title="Task 1.5 · Institutional modeling">
+    Immediately after Task 1, `compute_deep_methods.py` runs 17 institutional analysis methods and injects three computed dimensions into `raw_data.json`:
+
+    - **dim 20** `20_valuation_models` — DCF, Comps, LBO, 3-Statement model results
+    - **dim 21** `21_research_workflow` — Initiating coverage, earnings analysis, catalyst calendar, thesis tracker, morning note, idea screens, sector overview
+    - **dim 22** `22_deep_methods` — IC Memo (8 chapters, 3 scenarios), Porter 5 Forces + BCG Matrix, DD Checklist, unit economics, value creation plan
+
+    No external HTTP requests are made; this is pure computation using data already in `raw_data.json`.
+  </Step>
+
+  <Step title="Task 2 · Dimension scoring with agent quality review">
+    `score_dimensions(raw)` assigns a 1–10 score and weight to each of the 22 dimensions. The agent must then personally inspect every dimension for garbage data — DuckDuckGo searches frequently return city tourism guides instead of company analysis. Any irrelevant content must be re-searched and replaced before Stage 2 proceeds.
+
+    Output: `.cache/{ticker}/dimensions.json`
+  </Step>
+
+  <Step title="Task 3 · 51-investor rule engine skeleton scores">
+    The three-layer evaluation system runs automatically:
+    1. `investor_knowledge.py` — reality checks (known holdings, market scope, industry affinity)
+    2. `investor_criteria.py` — 180 quantified rules across all 51 investors
+    3. Composite synthesis — aggregated panel scores
+
+    Output: `.cache/{ticker}/panel.json` with skeleton scores for all 51 investors
+  </Step>
+</Steps>
+
+## HARD-GATE · Agent analysis (mandatory)
+
+<Warning>
+**Do NOT run `stage2()` until ALL of the following are complete:**
+
+1. You have READ `.cache/{ticker}/panel.json` and reviewed the 51 skeleton scores
+2. You have SPAWNED sub-agents (or personally analyzed) each investor group
+3. You have MERGED agent results back into `panel.json` with updated `headline` / `reasoning` / `score`
+4. You have WRITTEN `agent_analysis.json` with `dim_commentary` (≥5 dimensions) + `panel_insights`
+5. You have SET `agent_reviewed: true` in `agent_analysis.json`
+
+Skipping this step produces a report with mechanical rule-engine output instead of genuine investment analysis. The whole point of this plugin is agent-driven judgment.
+</Warning>
+
+The HARD-GATE is the core of what separates UZI-Skill from a pure script runner. The agent's responsibilities during this phase:
+
+<Steps>
+  <Step title="Read 51-investor skeleton scores">
+    Load `.cache/{ticker}/panel.json`. Pay close attention to the Top 5 Bull and Top 5 Bear investors — their `pass_rules` and `fail_rules` form the raw material for the Great Divide debate.
+  </Step>
+
+  <Step title="Role-play each investor group (4 parallel sub-agents recommended)">
+    Spawn four sub-agents, one per investor group cluster. Each agent does not run scripts — it genuinely role-plays the investors from their perspective:
+
+    - **Agent 1 · Value + Growth:** Buffett, Graham, Munger, Fisher, Templeton, Klarman, Lynch, O'Neil, Thiel, Cathie Wood (10 investors)
+    - **Agent 2 · Macro + Technical:** Soros, Dalio, Howard Marks, Druckenmiller, Robertson + Livermore, Minervini, Darvas, Gann (9 investors)
+    - **Agent 3 · China Value + Quant:** Duan Yongping, Zhang Kun, Zhu Shaoxing, Xie Zhiyu, Feng Liu, Deng Xiaofeng + Simons, Thorp, David Shaw (9 investors)
+    - **Agent 4 · A-Share Day Traders (游资):** 23 investors — if the stock is not an A-share, all 23 output `skip: not our market` directly
+  </Step>
+
+  <Step title="Override mechanical scores with justified judgment">
+    Agent judgments supersede rule-engine scores. Examples of correct overrides:
+    - Buffett on Apple → override bullish because he actually holds it; this outweighs any quantitative rule
+    - 游资 on US stocks → skip unconditionally (not their market)
+    - Cathie Wood on baijiu → "not on our platform" (not a disruptive innovation)
+    - Graham seeing PE 33 → bearish; PE × PB > 22.5 red line, no elaborate reasoning required
+
+    If an agent's score diverges from the rule engine by more than 30 points, flag it in `panel_insights` as a meaningful signal — the divergence itself shows where quantitative indicators and qualitative judgment disagree.
+  </Step>
+
+  <Step title="Write agent_analysis.json">
+    Write `.cache/{ticker}/agent_analysis.json` with all four required fields:
+
+    ```json
+    {
+      "agent_reviewed": true,
+      "dim_commentary": {
+        "0_basic": "Construction SOE, municipal/residential focus. Small-cap, stable revenue but razor-thin 1.2% margin — typical low-margin infrastructure play.",
+        "1_financials": "ROE below 8% for 3 consecutive years. FCF volatile; accounts receivable >60% of revenue signals meaningful collection risk.",
+        "2_kline": "Bearish MA alignment, MACD death cross, shrinking volume. Classic downtrend — does not meet Stage 2 criteria."
+      },
+      "panel_insights": "Value investors uniformly bearish (ROE too low + no moat). 游资 neutral (city investment concept but sector heat insufficient). Only a few contrarian investors give neutral-to-bullish. Overall consensus 32%, weak.",
+      "great_divide_override": {
+        "punchline": "DCF says 23% overvalued, but city-investment restructuring expectations give LBO-view IRR of 18% — this conflict is worth unpacking.",
+        "bull_say_rounds": [
+          "City investment consolidation + local debt resolution tailwind; valuation has upside optionality",
+          "PB only 0.9x, historical floor zone — sufficient margin of safety",
+          "At 62 points overall, if the city-investment story holds the upside is a double"
+        ],
+        "bear_say_rounds": [
+          "ROE declining 3 consecutive years; 8% gross margin is the ceiling for infrastructure",
+          "Accounts receivable / revenue > 60% — collection timeline is an existential risk",
+          "At 35 points overall, low-quality assets don't justify the risk"
+        ]
+      },
+      "narrative_override": {
+        "core_conclusion": "Score 48 · Cautious. Classic local infrastructure stock: ROE <8%, gross margin 8%, story depends on city-investment consolidation. 12 of 51 investors bullish, 29 bearish. DCF 23% overvalued, but LBO stress test IRR 18% — speculative value exists but risk dominates.",
+        "risks": ["ROE declining, below 8% for 3 consecutive years", "Accounts receivable ratio too high", "Local fiscal pressure delaying project payments"],
+        "buy_zones": {
+          "value":    {"price": 3.85, "rationale": "PB 0.8x · historical floor + discount to net assets"},
+          "growth":   {"price": 4.10, "rationale": "Speculative entry before city-investment consolidation confirmation"},
+          "technical":{"price": 4.25, "rationale": "MA120 support — requires volume confirmation"},
+          "youzi":    {"price": 4.50, "rationale": "Short-term entry on city-investment sector linkage"}
+        }
+      }
+    }
+    ```
+
+    `stage2()` reads this file automatically and merges agent fields into `synthesis.json`. Agent-written fields take priority over script-generated stubs.
+  </Step>
+</Steps>
+
+## Stage 2 · Report generation
+
+Once `agent_analysis.json` exists with `agent_reviewed: true`, Stage 2 can proceed:
+
+```bash
+python -c "from run_real_test import stage2; stage2('<ticker>')"
+```
+
+<Steps>
+  <Step title="generate_synthesis() merges agent_analysis.json">
+    `stage2()` calls `generate_synthesis()`, which reads `agent_analysis.json` and merges every agent field into `synthesis.json`:
+
+    - `dim_commentary` → replaces script placeholders
+    - `panel_insights` → written to synthesis
+    - `great_divide_override` → replaces script-generated debate rounds and punchline
+    - `narrative_override.core_conclusion` → replaces script conclusion
+    - `narrative_override.risks` → replaces script risks
+    - `narrative_override.buy_zones` → replaces script buy zones
+  </Step>
+
+  <Step title="Report assembly">
+    Four output artifacts are generated:
+
+    - `full-report.html` — self-contained Bloomberg-style HTML report (>400 KB, works offline)
+    - `share-card.png` — 1080×1920 portrait card for social sharing
+    - `war-report.png` — 1920×1080 landscape card
+    - `one-liner.txt` — single-sentence summary
+  </Step>
+</Steps>
+
+## File pipeline
+
+| File | Written by | Read by | Purpose |
+|---|---|---|---|
+| `raw_data.json` | Task 1/1.5 scripts | Task 2–5 + agent | Primary data source for all downstream work |
+| `dimensions.json` | Task 2 scripts | Task 4–5 | 22-dimension scores with weights |
+| `panel.json` | Task 3 rule engine → agent override | Stage 2 | Skeleton scores → genuine investor verdicts |
+| **`agent_analysis.json`** | **Agent writes** | **Stage 2 auto-merges** | **Closed-loop key file; missing = script-only mode** |
+| `synthesis.json` | Stage 2 (merges agent_analysis) | Task 5 | Final research judgment |
+| `full-report.html` | Task 5 scripts | User | Human-readable Bloomberg-style report |
+| `share-card.png` | `render_share_card.py` | Social sharing | Portrait share image |
+| `war-report.png` | `render_war_report.py` | Social sharing | Landscape war report image |
+| `one-liner.txt` | `assemble_report.py` | Quick reference | Single-sentence verdict |
+
+## Progress bar format
+
+After each task completes, a 20-character fixed-width progress bar is printed:
+
+```
+[███░░░░░░░░░░░░░░░░░] 17% · Task 1/6 · Data collection ✓
+[██████░░░░░░░░░░░░░░] 33% · Task 1.5 · Institutional modeling ✓
+[██████████░░░░░░░░░░] 50% · Task 2/6 · Dimension scoring ✓
+[█████████████░░░░░░░] 67% · Task 3/6 · 51 investors ✓
+[████████████████░░░░] 83% · Task 4/6 · Synthesis ✓
+[████████████████████] 100% · Task 5/6 · Report assembly ✓
+```
+
+## Quick mode
+
+<Note>
+If the user says "quick analysis" or time is short, use the quick mode to skip the HARD-GATE agent analysis entirely:
+
+```bash
+python run.py <ticker> --no-browser
+```
+
+This runs Stage 1 + Stage 2 end-to-end without agent intervention. It is fast but all investor verdicts are purely mechanical rule-engine output. The report will print a warning noting that `agent_analysis.json` is absent.
+</Note>

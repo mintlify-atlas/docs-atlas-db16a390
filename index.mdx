@@ -1,97 +1,83 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "UZI-Skill: AI Stock Deep Analysis Engine"
+description: "51 legendary investors analyze any stock across 22 dimensions using 17 institutional methods. Free data sources, zero API keys, A-share/HK/US coverage."
 ---
 
-## Setting up
+UZI-Skill turns any AI agent into a professional stock analyst. Enter a ticker, and within 5–8 minutes you receive a Bloomberg-style HTML report powered by 22 data dimensions, 17 Wall Street analysis models (DCF, Comps, LBO, IC Memo), and a 51-investor jury panel with 180 quantified scoring rules — all from free, zero-key data sources.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Analyze your first stock in under 10 minutes across Claude Code, Codex, Cursor, and more.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Installation" icon="download" href="/installation">
+    Install UZI-Skill on your preferred AI platform — Claude Code plugin, Codex, Gemini CLI, or CLI.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Command Reference" icon="terminal" href="/commands/analyze-stock">
+    14 slash commands for full analysis, DCF, comps, LBO, IC memo, earnings, and more.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="API Reference" icon="code" href="/api/fin-models">
+    Python module API for financial models, research workflows, and investor evaluation.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What you get from a single analysis
 
-Everything you need to create world-class documentation.
+Run `/analyze-stock AAPL` (or any A-share, HK, or US ticker) and get:
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={2}>
+  <Card title="Bloomberg-style HTML report" icon="file-code">
+    Self-contained ~600KB report with 22 dimension cards, DCF heatmaps, and IC memo scenarios. Works offline.
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="51-investor jury verdict" icon="users">
+    Buffett, Soros, Dalio, and 48 other investors each score the stock with citations to specific quantified rules.
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="17 institutional models" icon="chart-line">
+    DCF with 5×5 sensitivity, peer comps, LBO IRR, 3-statement projection, Porter 5 Forces, and more.
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
+  <Card title="Social share cards" icon="share-nodes">
+    1080×1920 portrait card and 1920×1080 landscape card, ready to share from your mobile.
   </Card>
-</Columns>
+</CardGroup>
 
-## Need inspiration?
+## Get started in minutes
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Steps>
+  <Step title="Install on your AI platform">
+    Add UZI-Skill to Claude Code, Codex, Cursor, Gemini CLI, or OpenCode. See [Installation](/installation) for platform-specific instructions.
+  </Step>
+  <Step title="Run your first analysis">
+    ```
+    /analyze-stock 贵州茅台
+    /analyze-stock 00700.HK
+    /analyze-stock AAPL
+    ```
+    The agent collects 22 dimensions of data, runs institutional models, role-plays 51 investors, and assembles the report.
+  </Step>
+  <Step title="Review the report">
+    Open the generated `full-report-standalone.html` in any browser. No internet connection required after generation.
+  </Step>
+  <Step title="Use targeted commands">
+    Run focused analysis with `/dcf`, `/comps`, `/lbo`, `/ic-memo`, `/scan-trap`, and 9 more specialized commands.
+  </Step>
+</Steps>
+
+## Core capabilities
+
+<CardGroup cols={2}>
+  <Card title="22-dimension data collection" icon="database" href="/concepts/data-dimensions">
+    Fundamentals, K-line, valuation, macro, governance, supply chain, sentiment, and more — all from free sources.
+  </Card>
+  <Card title="51-investor panel" icon="gavel" href="/concepts/investor-panel">
+    Value, growth, macro, technical, Chinese value, A-share day traders, and quant investors — each with their own rule set.
+  </Card>
+  <Card title="Institutional analysis methods" icon="building-columns" href="/concepts/institutional-methods">
+    17 methods ported from Wall Street: DCF, Comps, LBO, 3-Statement, IC Memo, Porter 5 Forces, and more.
+  </Card>
+  <Card title="Two-stage agent pipeline" icon="arrows-split-up-and-left" href="/concepts/analysis-pipeline">
+    HARD-GATE architecture ensures genuine agent judgment, not mechanical rule-engine output.
+  </Card>
+</CardGroup>
+
+<Note>
+  UZI-Skill generates analysis reports using AI models and public data. All scores and simulated commentary are algorithm outputs and do not represent any real investor's actual views. This is not investment advice.
+</Note>

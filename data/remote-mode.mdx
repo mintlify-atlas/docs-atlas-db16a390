@@ -1,0 +1,93 @@
+---
+title: "Remote mode: access reports on mobile via Cloudflare Tunnel"
+description: "The --remote flag starts a Cloudflare Tunnel after analysis completes, generating a public URL so you can view the report on any device without static hosting."
+---
+
+When you're away from your computer, UZI-Skill's remote mode automatically creates a public URL via Cloudflare Tunnel so you can view the generated report on any device. No static hosting, no deployment, no Cloudflare account required — it uses Cloudflare's free Try Tunnel service.
+
+## How to use remote mode
+
+Tell your agent in plain language:
+
+> "Analyze 贵州茅台, use remote mode, give me a public link"
+
+Or run directly from the command line:
+
+```bash
+python run.py 贵州茅台 --remote
+python run.py AAPL --remote
+python run.py 00700.HK --remote
+```
+
+## What happens in remote mode
+
+<Steps>
+  <Step title="Analysis runs normally">
+    The full 6-Task analysis runs as usual (5–8 minutes). Nothing is skipped.
+  </Step>
+  <Step title="HTML report is generated">
+    A self-contained standalone report is written to `reports/{ticker}_{date}/full-report-standalone.html`.
+  </Step>
+  <Step title="Local HTTP server starts">
+    A Python HTTP server starts on port 8976 serving the report directory.
+  </Step>
+  <Step title="Cloudflare Tunnel is created">
+    `cloudflared tunnel` maps the local server to a random public subdomain.
+  </Step>
+  <Step title="Public URL is printed">
+    You receive a URL in the format `https://xxx.trycloudflare.com/full-report-standalone.html`.
+  </Step>
+  <Step title="Access from any device">
+    Open the URL on your phone, tablet, or any remote computer — no VPN or network configuration needed.
+  </Step>
+  <Step title="Press Ctrl+C to stop">
+    The server and tunnel shut down cleanly. The local HTML file remains available after the tunnel closes.
+  </Step>
+</Steps>
+
+## Requirements
+
+`cloudflared` must be installed on the machine running the analysis:
+
+```bash
+# macOS
+brew install cloudflared
+
+# Linux (automatic on first --remote run)
+# run.py downloads and installs cloudflared to /usr/local/bin/ automatically
+
+# Windows
+winget install Cloudflare.cloudflared
+```
+
+<Note>
+No Cloudflare account or authentication is needed. The `--remote` flag uses Cloudflare's free anonymous Try Tunnel service. URLs are temporary — they are only active while the local server is running.
+</Note>
+
+## All run.py flags
+
+| Flag | Description |
+|---|---|
+| `--remote` | Start Cloudflare Tunnel after analysis and output a public URL |
+| `--no-browser` | Do not open the browser after report generation (useful in headless/CI environments) |
+| `--port PORT` | HTTP server port (default: 8976) |
+
+## Environment auto-detection
+
+`run.py` automatically detects headless environments and sets `--no-browser` behavior when running inside:
+
+- Codex (detected via `CODEX=1` or `OPENAI_API_KEY` env var)
+- CI environments (`CI` env var)
+- Docker containers (`/.dockerenv`)
+- SSH sessions (`SSH_CONNECTION` env var)
+- Linux without a display server (`DISPLAY` and `WAYLAND_DISPLAY` both absent)
+
+In these environments, combine `--remote` with the analysis to get a usable URL regardless of GUI availability:
+
+```bash
+python run.py 600519.SH --remote --no-browser
+```
+
+<Tip>
+The generated `full-report-standalone.html` is a fully self-contained file with all CSS, JavaScript, and chart data inlined. You can download it and open it offline at any time — the public tunnel URL is just a convenient way to share it without transferring the file manually.
+</Tip>

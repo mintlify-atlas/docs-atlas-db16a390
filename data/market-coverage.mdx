@@ -1,0 +1,94 @@
+---
+title: "Market coverage: A-share, Hong Kong, and US stocks"
+description: "UZI-Skill supports China A-shares, Hong Kong, and US stocks with different ticker formats. Some features like Dragon-Tiger list are A-share only."
+---
+
+UZI-Skill supports three markets — China A-shares, Hong Kong stocks, and US stocks. Each market uses different ticker formats and data sources, with some analysis features (like Dragon-Tiger list and the 遊資 jury group) available only for A-shares. Market detection is automatic: the `market_router.py` module identifies the market from the input format before any data fetching begins.
+
+## Ticker format reference
+
+| Market | Ticker Format | Examples |
+|---|---|---|
+| A-share (by name) | Full Chinese company name | 贵州茅台, 水晶光電 |
+| A-share (by code) | 6-digit code or with suffix | 002273, 600519.SH, 002273.SZ |
+| Hong Kong | Code.HK (4–5 digits) | 00700.HK |
+| US | Standard ticker | AAPL, TSLA, MSFT, BRK.B |
+
+<Tip>
+You can enter A-share tickers without an exchange suffix. UZI-Skill automatically resolves the correct suffix: codes starting with `60` / `688` / `900` map to `.SH`, codes starting with `83` / `87` / `88` / `92` map to `.BJ`, and everything else (000/001/002/003/300) maps to `.SZ`.
+</Tip>
+
+## A-share specific features
+
+Several dimensions of analysis are only available for China A-shares and are automatically skipped for Hong Kong and US stocks.
+
+| Feature | Source | Notes |
+|---|---|---|
+| Dragon-Tiger list (LHB) | 東方財富 via akshare | Top buyer/seller seat data for active trading days |
+| Northbound flow | akshare / 東方財富 | Capital flow from Hong Kong to mainland via Stock Connect |
+| 融資融券 (margin trading) | SSE / SZSE margin data | Outstanding margin long and short balance |
+| 遊資 jury group | Internal rule engine | 23 A-share day traders — skipped entirely for HK/US stocks |
+
+## Hong Kong stocks
+
+<Tabs>
+  <Tab title="Data sources">
+    - Primary: `akshare` HK interfaces (`stock_hk_spot_em`, `stock_hk_hist`)
+    - Fallback: `yfinance`
+    - Financial statements: `stock_hk_financial_abstract`
+  </Tab>
+  <Tab title="Usage">
+    Use 4–5 digit codes with the `.HK` suffix:
+
+    ```
+    /analyze-stock 00700.HK    ← Tencent
+    /analyze-stock 00005.HK    ← HSBC
+    ```
+  </Tab>
+  <Tab title="Limitations">
+    - Dragon-Tiger list: not available (A-share only)
+    - 遊資 jury group: all 23 members output `skip: not analyzing HK market`
+    - Fund manager holdings panel may be sparse compared to A-shares
+  </Tab>
+</Tabs>
+
+## US stocks
+
+<Tabs>
+  <Tab title="Data sources">
+    - Primary: `yfinance` (`Ticker.info`, `Ticker.financials`, `Ticker.balance_sheet`, `Ticker.cashflow`)
+    - Fallback: `akshare` US interfaces
+  </Tab>
+  <Tab title="Usage">
+    Use standard ticker symbols:
+
+    ```
+    /analyze-stock AAPL
+    /analyze-stock TSLA
+    /analyze-stock BRK.B
+    ```
+  </Tab>
+  <Tab title="Known holdings tracking">
+    The investor knowledge base includes real-world holdings for major US investors:
+    - Buffett's Berkshire Hathaway portfolio positions
+    - Cathie Wood's ARK Innovation ETF holdings
+
+    When these investors evaluate a stock they actually hold, their known position overrides the rule engine's mechanical output.
+  </Tab>
+</Tabs>
+
+## How market detection works
+
+The `market_router.py` module resolves the market before any data fetching:
+
+```python
+from lib.market_router import parse_ticker
+
+parse_ticker("002273")       # → market=A, full=002273.SZ
+parse_ticker("600519.SH")    # → market=A, full=600519.SH
+parse_ticker("00700.HK")     # → market=H, full=00700.HK
+parse_ticker("AAPL")         # → market=U, full=AAPL
+parse_ticker("贵州茅台")      # → market=A (Chinese name, resolved via fetch_basic)
+```
+
+Chinese stock names are identified by CJK character detection and resolved to a numeric code via `fetch_basic` before the rest of the pipeline runs.

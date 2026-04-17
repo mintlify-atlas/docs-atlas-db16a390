@@ -1,0 +1,146 @@
+---
+title: "Valuation commands: DCF, comps, and LBO analysis"
+description: "Run /dcf for WACC + 5x5 sensitivity, /comps for peer percentile ranking, and /lbo for PE buyer IRR — standalone valuation without the full 6-task pipeline."
+---
+
+UZI-Skill provides three focused valuation commands for when you need a specific model without running the full analysis pipeline. Each command fetches live data, applies institutional-grade methodology, and produces a standalone valuation output — no API keys required.
+
+## /dcf
+
+Performs a complete Discounted Cash Flow valuation following JPMorgan / Goldman Sachs / Morgan Stanley investment banking standards.
+
+**Usage**
+
+```bash
+/dcf 600519
+```
+
+**What it does**
+
+The command fetches basic stock data, extracts financial features, then runs a two-stage FCF model with WACC decomposition:
+
+- **Stage 1** (explicit period, years 1–5): modeled free cash flows at stage-1 growth rate
+- **Stage 2** (transition period, years 6–10): FCF growth declines toward terminal rate
+- **Terminal value**: Gordon Growth Model at perpetuity growth rate, discounted to present value
+- **Bridge**: EV minus net debt → equity value → intrinsic value per share
+
+**A-share default parameters**
+
+| Parameter | Default | Override with |
+|---|---|---|
+| Risk-free rate | 2.5% (10Y China Treasury) | `rf` assumption |
+| Equity risk premium | 6% | `erp` assumption |
+| Corporate tax rate | 25% (15% for high-tech status) | `tax` assumption |
+| Beta | 1.0 | `beta` assumption |
+| Terminal perpetuity growth | 2.5% | `terminal_g` assumption |
+| Stage 1 growth | 10% | `stage1_growth` assumption |
+| Stage 2 growth | 5% | `stage2_growth` assumption |
+
+**Output**
+
+- WACC decomposition: cost of equity (k_e), cost of debt (k_d), and capital weights
+- 10-year FCF forecast table
+- Terminal value and present value of each period
+- Intrinsic value per share and safety margin %
+- Verdict: deeply undervalued / fairly valued / overvalued
+- **5×5 sensitivity heatmap** — WACC ±200 bp × terminal growth ±100 bp, with center cell equal to the base case
+
+Example result: `WACC 6.96% · intrinsic value ¥20.73 · safety margin -28.6%` — cells shaded from deep green (undervalued) to deep red (overvalued).
+
+---
+
+## /comps
+
+Performs a Comparable Company Analysis to identify where the target stock sits relative to its peer group on key valuation multiples.
+
+**Usage**
+
+```bash
+/comps 002273
+```
+
+**What it does**
+
+Fetches the target stock's data and a peer list, then builds a multiples table across the full peer set:
+
+| Multiple | Display |
+|---|---|
+| P/E | Sorted primary column |
+| EV/EBITDA | Primary column |
+| P/S | Primary column |
+| P/B | Supporting column |
+
+**Output**
+
+- Peer pool (4–10 companies in the same sector)
+- Key multiples statistics: min / p25 / median / p75 / max / mean for each multiple
+- Target company's percentile rank on every multiple
+- Implied target price via: median P/E × EPS and median P/B × book value per share
+- Valuation conclusion:
+
+  | Percentile range | Label |
+  |---|---|
+  | 0–25% | Cheap |
+  | 25–50% | Reasonably low |
+  | 50–75% | Reasonably high |
+  | 75–100% | Expensive |
+
+- Cells below p25 are highlighted green; cells above p75 are highlighted red
+
+---
+
+## /lbo
+
+Tests whether a private equity buyer could earn 20%+ IRR acquiring the stock at today's market price with standard leverage, providing an independent floor valuation.
+
+**Usage**
+
+```bash
+/lbo 600519
+```
+
+**What it does**
+
+Models a 5-year hold by a hypothetical PE fund using 5× debt leverage on EBITDA. This is the "PE buyer perspective" cross-validation: if a fund with 5× leverage still cannot clear a 20% IRR hurdle, the stock is priced expensively relative to its cash generation.
+
+**Default assumptions**
+
+| Assumption | Default |
+|---|---|
+| Entry multiple | 8.0× EV/EBITDA |
+| Debt multiple | 5.0× EBITDA |
+| Exit multiple | 8.0× EV/EBITDA |
+| Hold period | 5 years |
+| EBITDA growth | 8% per year |
+| Interest rate | 6% |
+| Debt repayment | 70% of FCF annually |
+
+**Output**
+
+- Entry: EBITDA × 8× → EV → debt (5×) + equity invested
+- 5-year EBITDA path
+- Debt repayment schedule (FCF × 70% per year)
+- Exit: Year 5 EBITDA × 8× → EV minus remaining debt = exit equity
+- IRR and MOIC
+- Verdict:
+  - IRR ≥ 20% — PE buyer can profit; stock not yet overpriced from a buyout floor perspective
+  - IRR 15–20% — Marginal; borderline acquisition candidate
+  - IRR < 15% — PE buyer would not acquire; market pricing already above LBO floor
+
+**Why this matters**
+
+The LBO test acts as an independent cross-check against DCF. When DCF and LBO conclusions diverge — for example, "DCF says overvalued 28% but LBO IRR is still 21%" — that conflict itself is meaningful information worth examining in the synthesis.
+
+---
+
+## Adjusting default assumptions
+
+<Tip>
+  Default parameters are calibrated for average A-share companies. For sectors where the defaults don't fit, override individual assumptions directly in the command or use the custom assumptions workflow:
+
+  - **Semiconductors / optics**: beta 1.3+, stage1_growth 15–20%
+  - **Consumer staples / white spirits**: terminal_g up to 3%, beta 0.8
+  - **Cyclical trough / ST stocks**: stage1_growth may be negative — don't use the 10% default
+
+  See [Advanced: Custom Assumptions](/advanced/custom-assumptions) for the full override workflow.
+</Tip>

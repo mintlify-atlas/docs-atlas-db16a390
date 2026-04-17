@@ -1,0 +1,234 @@
+---
+title: "Research commands: coverage, earnings, and catalysts"
+description: "Generate institutional-grade research in JPM/GS/MS formats with /initiate, /ic-memo, /earnings, /catalysts, /thesis, and /screen — no full pipeline required."
+---
+
+UZI-Skill's research commands generate professional-grade research outputs in industry-standard formats — initiating coverage reports, IC memos, earnings analyses, and catalyst calendars. Each command fetches live data and produces a structured, standalone result without requiring you to run the full 6-task `/analyze-stock` pipeline.
+
+## /initiate
+
+Generates an initiating coverage report in the format used by JPMorgan, Goldman Sachs, and Morgan Stanley equity research desks.
+
+**Usage**
+
+```bash
+/initiate 002273
+```
+
+**What it does**
+
+Runs full data collection plus DCF and Comps modeling (dim 20), then builds six standard initiating coverage chapters:
+
+| Chapter | Contents |
+|---|---|
+| I. Executive Summary | Rating, target price, upside/downside % |
+| II. Investment Thesis | 3–5 core bull pillars |
+| III. Valuation Bridge | DCF + Comps blended target |
+| IV. Key Risks | 5 risks with severity ratings |
+| V. Financial Snapshot | 5-year historical ROE / revenue / net income |
+| VI. Coverage Universe Positioning | Analyst coverage density |
+
+**Rating scale**
+
+| Upside to target | Rating |
+|---|---|
+| ≥ 25% | Buy (Overweight) |
+| 10–25% | Add (Outperform) |
+| −10% to +10% | Hold (Neutral) |
+| < −10% | Reduce (Underperform) |
+
+---
+
+## /ic-memo
+
+Generates a PE/VC-style Investment Committee Memo in eight structured chapters, suitable for formal investment decision-making.
+
+**Usage**
+
+```bash
+/ic-memo 002273
+```
+
+**What it does**
+
+Runs full data collection plus DCF, Comps, and Porter Five Forces, then produces a complete IC memo:
+
+| Chapter | Contents |
+|---|---|
+| I. Executive Summary | Recommendation + top 3 risks |
+| II. Company Overview | Industry, business model, market cap, revenue |
+| III. Industry & Market | TAM, growth rate, lifecycle stage |
+| IV. Financial Analysis | 5-year ROE / net margin / debt / FCF |
+| V. Valuation | DCF + Comps dual-path analysis |
+| VI. Risks & Mitigants | 5 risks with severity and mitigation measures |
+| VII. Returns Scenarios | Bull / Base / Bear with probabilities |
+| VIII. Recommendation | PASS / CONDITIONAL PASS / HOLD / REJECT |
+
+**Scenario output example**
+
+```
+Bull  ¥26.95  (probability 25%)  — upside case assumptions
+Base  ¥20.73  (probability 55%)  — base case assumptions
+Bear  ¥14.51  (probability 20%)  — downside case assumptions
+```
+
+**Recommendation logic**
+
+The final recommendation combines two scores: a quality score (ROE consistency + cash flow + moat + net margin) and a valuation score (safety margin). The combined score maps to PASS / CONDITIONAL PASS / HOLD / REJECT.
+
+---
+
+## /earnings
+
+Analyzes the most recent quarterly earnings report for beat/miss detection, consensus comparison, and investment thesis impact.
+
+**Usage**
+
+```bash
+/earnings 002273
+```
+
+**What it does**
+
+Fetches financial history and compares the latest quarter against consensus estimates across revenue and net income. Produces a structured beat/miss read-through.
+
+**Output**
+
+- **Headline**: Double beat / Double miss / Mixed
+- Latest quarter: revenue, net income, year-over-year growth %
+- vs. consensus: difference % with classification
+
+  | Deviation | Label |
+  |---|---|
+  | > +5% | Large beat |
+  | +2% to +5% | Small beat |
+  | ±2% | In-line |
+  | −2% to −5% | Small miss |
+  | < −5% | Large miss |
+
+- Investment thesis impact: Strengthens bull case / Weakens bull case / Neutral
+
+**Example**
+
+```
+Headline: Double beat — revenue +3.2% / net income +5.8%
+
+Latest quarter:
+  Revenue  ¥1.25B  (YoY +18.5%)  vs consensus ¥1.21B  🟢 Small beat (+3.3%)
+  Net income ¥160M (YoY +22.1%)  vs consensus ¥151M   🟢 Small beat (+5.9%)
+
+Investment thesis: 💪 Strengthens bull case
+```
+
+---
+
+## /catalysts
+
+Builds a forward catalyst calendar for the next 60 days, extracting real upcoming events and sorting them by probability × impact.
+
+**Usage**
+
+```bash
+/catalysts 002273
+```
+
+**What it does**
+
+Pulls from dimension 15 (event-driven data) to build a calendar of past events and upcoming scheduled dates, then classifies each by impact level.
+
+**Output**
+
+- Past events (reverse chronological, tagged HIGH / MED / LOW)
+- Next 30 days: earnings disclosure windows (high impact), shareholder meetings, investor relations events
+- Next 60 days: industry conferences, product launches, contract announcements
+- Macro reference dates: FOMC meetings (low impact, reference only)
+- Summary statistics: `high_impact_count`, `next_30d` event list
+
+**Example**
+
+```
+2026-04-30  [HIGH]  Q1 2026 earnings — watch revenue/net income vs consensus
+2026-05-15  [MED]   Annual shareholder meeting
+2026-06-15  [MED]   Industry trade show
+2026-05-28  [LOW]   FOMC meeting (reference)
+```
+
+---
+
+## /thesis
+
+Tracks the investment thesis for a stock by monitoring five quantitative health pillars and their current status.
+
+**Usage**
+
+```bash
+/thesis 002273
+```
+
+**What it does**
+
+Automatically generates five standard thesis pillars from live data and evaluates each against its target threshold.
+
+**The 5 auto-generated pillars**
+
+| Pillar | Target | Data source |
+|---|---|---|
+| Revenue growth > 15% | 15%+ | `rev_growth_3y` |
+| ROE > 15% | 15%+ | `roe_last` |
+| Technical Stage 2 | Stage 2 uptrend | `kline.stage` |
+| Valuation reasonable (P/E < 40) | < 40× | `pe` |
+| Positive FCF | Consistently positive | `fcf_positive` |
+
+**Output**
+
+A pillar status table with trend direction and verdict for each pillar:
+
+| Pillar | Target | Current | Trend | Status |
+|---|---|---|---|---|
+| Revenue growth > 15% | 15%+ | 18.5% | stable | ✅ Intact |
+| ROE > 15% | 15%+ | 11.8% | declining | ⚠️ Weakening |
+| Stage 2 | Stage 2 uptrend | Stage 2 | stable | ✅ Intact |
+| P/E < 40 | < 40× | 35× | stable | ✅ Intact |
+| FCF positive | Consistently positive | Positive | stable | ✅ Intact |
+
+**Conviction level**
+
+| Pillars intact | Conviction | Suggested action |
+|---|---|---|
+| ≥ 80% | High | Hold / Add |
+| 60–80% | Medium | Hold |
+| 40–60% | Low | Trim / Review |
+| < 40% | Broken | **Exit** |
+
+---
+
+## /screen
+
+Runs five quantitative screening strategies against a stock and reports pass/fail for each criterion.
+
+**Usage**
+
+```bash
+/screen 002273
+```
+
+**The 5 screens**
+
+| Style | Key criteria |
+|---|---|
+| `value` | P/E < 15, P/B < 1.5, dividend yield > 3%, FCF positive, debt ratio < 50% |
+| `growth` | Revenue growth > 15%, net income growth > 20%, margin expansion, ROE > 15% |
+| `quality` | ROE 5-year avg > 15%, net margin > 15%, FCF positive, debt < 50%, moat score ≥ 28 |
+| `gulp` | PEG < 1.5, revenue growth > 15%, ROE > 15%, Stage 2 technical setup |
+| `short` | P/E > 60, declining revenue, ROE < 5%, debt > 70% |
+
+**Output**
+
+- Pass / fail result for every individual criterion
+- `passed / total` hit rate
+- Overall verdict: pass rate ≥ 70% → stock fits the screen
+- `fits_screen` boolean flag for programmatic use
+
+<Note>
+  `/screen` tests a stock against fixed quantitative thresholds. A "fail" on one screen does not mean the stock is uninvestable — it means it does not satisfy that screen's mechanical criteria. Use results as a starting point for deeper analysis, not as a final verdict.
+</Note>

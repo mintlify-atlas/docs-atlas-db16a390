@@ -1,0 +1,151 @@
+---
+title: "51-investor jury: how scoring works"
+description: "How the 51-investor panel, 180 quantified rules, and 3-layer evaluation system produce auditable, traceable verdicts for every stock analysis."
+---
+
+The investor panel simulates 51 legendary investors — from Warren Buffett to Chinese A-share day traders — each with their own quantified rule set and distinct perspective. Every verdict cites the specific rules that were triggered, making the analysis auditable and traceable rather than a black box. Crucially, the rule engine only generates **skeleton scores**: the agent must role-play each investor group and override those scores with genuine judgment before a report is produced.
+
+## 3-layer evaluation system
+
+<Steps>
+  <Step title="Layer 1 · Reality check (investor_knowledge.py)">
+    Before any rules run, three real-world filters are applied to each investor:
+
+    - **Known holdings:** If Buffett actually holds the stock (e.g. Apple), that single fact overrides any quantitative rule and produces a bullish signal. Actual portfolio positions carry more weight than any formula.
+    - **Market scope restrictions:** 游资 (A-share day traders) only operate in the A-share market. When analyzing US stocks or HK stocks, all 23 游资 investors output `skip: not our market` immediately without evaluating any rules.
+    - **Industry affinity:** Cathie Wood evaluates only disruptive innovation platforms (AI, quantum computing, genomics, robotics, energy storage, etc.). Given a baijiu stock, she outputs "not on our platform" — not a rejection based on valuation, but a categorical mismatch.
+  </Step>
+
+  <Step title="Layer 2 · Rule engine (investor_criteria.py)">
+    Each investor has a private rule set. Rules are weighted 1–5 and evaluate standardized features from `lib/stock_features.py` — no direct access to raw data. Every rule produces either a `pass_msg` or `fail_msg` citing the actual number that triggered it.
+
+    The full registry: `lib.investor_criteria.INVESTOR_RULES` — 51 investors, 180 total rules.
+
+    Example rules from the registry:
+
+    | Investor | Rule | Threshold | Weight |
+    |---|---|---|---|
+    | Buffett | ROE consecutive 5Y > 15% | `roe_5y_above_15 >= 4` | 5 |
+    | Graham | PE × PB < 22.5 | `pe_x_pb < 22.5` | 3 |
+    | Minervini | Stage 2 only (SEPA core) | `stage_num == 2` | 5 |
+    | Cathie Wood | Industry on S-curve (TAM >20%/yr) | `industry_growth_pct > 20` | 5 |
+    | Feng Liu | Good odds (PE percentile &lt;40 or drawdown &gt;25%) | `pe_quantile_5y < 40 or drawdown < -25` | 4 |
+    | 游资 (base) | Sentiment heat > 50 | `sentiment_heat >= 50` | 2 |
+  </Step>
+
+  <Step title="Layer 3 · Composite synthesis (agent-adjusted scores)">
+    After the rule engine produces skeleton scores, the agent role-plays each investor group and produces final `signal`, `score`, `headline`, and `reasoning`. If an agent score diverges from the rule engine by more than 30 points, it is flagged in `panel_insights` as a meaningful disagreement between quantitative indicators and qualitative judgment.
+
+    The final output for each investor:
+
+    ```json
+    {
+      "investor_id": "buffett",
+      "name": "Warren Buffett",
+      "group": "A",
+      "signal": "bullish",
+      "confidence": 87,
+      "score": 82,
+      "verdict": "Buy",
+      "reasoning": "ROE 5 consecutive years >18%, moat score 31/40 is clear. PE at 5Y 68th percentile is not cheap, but actual holding since 2016 overrides valuation hesitation.",
+      "comment": "I don't buy businesses I don't understand — and I've owned this one for 8 years.",
+      "pass": ["ROE >15% 5 consecutive years", "FCF positive, margin 22%"],
+      "fail": ["PE already at 5Y 68th percentile — limited safety margin"],
+      "ideal_price": 16.20,
+      "period": "3–5 years"
+    }
+    ```
+  </Step>
+</Steps>
+
+## Investor groups
+
+| Group | Style | Count | Representatives |
+|---|---|---|---|
+| A | Classic Value | 6 | Buffett, Graham, Munger, Fisher, Templeton, Klarman |
+| B | Growth | 4 | Lynch, O'Neil, Thiel, Cathie Wood |
+| C | Macro / Hedge | 5 | Soros, Dalio, Howard Marks, Druckenmiller, Robertson |
+| D | Technical | 4 | Livermore, Minervini, Darvas, Gann |
+| E | China Value | 6 | Duan Yongping, Zhang Kun, Zhu Shaoxing, Xie Zhiyu, Feng Liu, Deng Xiaofeng |
+| F | A-Share Day Traders | 23 | Zhang Mengzhu, Zhao Laoge, 炒股养家, Foshan Shadowless Kick, Beijing Trader, and 18 others |
+| G | Quant | 3 | Simons, Thorp, David Shaw |
+
+<Note>
+Group F (游资, 23 investors) only evaluates A-shares. When analyzing US or HK stocks, all 23 output `skip` immediately. This is by design — their rules are built around Dragon-Tiger board data, A-share sentiment, and market-cap brackets specific to A-share liquidity conditions.
+</Note>
+
+## How agents role-play investors
+
+The rule engine generates quantitative skeleton scores, but the agent's job is to simulate how each investor actually thinks — not mechanically apply formulas. Key examples:
+
+<Tabs>
+  <Tab title="Buffett on Apple">
+    Buffett's rules check ROE, moat score, net margin, debt ratio, and PE percentile. But his actual portfolio has held Apple since 2016. The agent overrides any rule-engine hesitation with a bullish signal because real-world portfolio evidence outweighs quantitative thresholds. The `reasoning` field notes this explicitly: "actual holding since 2016 overrides valuation concern."
+  </Tab>
+  <Tab title="游资 on US stocks">
+    All 23 A-share day traders skip unconditionally. Their rules require Dragon-Tiger board data, A-share sector rotation signals, and market cap brackets measured in RMB. None of these inputs exist for US stocks. The output is not "bearish" — it's `signal: skip, verdict: not our market`.
+  </Tab>
+  <Tab title="Cathie Wood on baijiu">
+    Wood's two highest-weight rules check for S-curve industry growth (>20%/yr TAM) and membership in ARK's five disruptive innovation platforms (AI, genomics, robotics, energy storage, space). Traditional consumer goods fail both immediately. Her output: "not on our platform" — not a valuation rejection, a categorical exclusion.
+  </Tab>
+  <Tab title="Graham on high-PE stock">
+    Graham's rules are strict: PE < 15, PB < 1.5, PE × PB < 22.5, current ratio > 2. Seeing PE of 33, he outputs bearish immediately. The agent does not need to construct complex reasoning — the Graham number (22.5) is the entire thesis. The `fail_msg` cites: `PE×PB = {pe_x_pb:.1f} exceeds 22.5 red line`.
+  </Tab>
+</Tabs>
+
+## Score interpretation
+
+| Score range | Signal | Typical verdict |
+|---|---|---|
+| 80–100 | `bullish` | Strongly buy / Buy |
+| 60–79 | `bullish` or `neutral` | Buy / Watch |
+| 40–59 | `neutral` | Watch / Wait |
+| 20–39 | `bearish` | Avoid / Below threshold |
+| 0–19 | `bearish` | Strongly avoid |
+| — | `skip` | Not in scope / Not our market |
+
+The panel summary in `panel.json` reports:
+- `panel_consensus` — percentage of non-skip investors who are bullish
+- `vote_distribution` — counts across strongly_buy / buy / watch / wait / avoid / n_a
+- `signal_distribution` — bullish / neutral / bearish / skip breakdown
+
+## The Great Divide
+
+After the full panel is evaluated, the report constructs a **Great Divide** — a 3-round structured debate between the most bullish and most bearish investor. Each round must cite specific numbers; vague statements like "fundamentals are good" are rejected as insufficient.
+
+**Example from Crystal Optech (002273.SZ) analysis:**
+
+The Great Divide punchline: *"DCF says 23% overvalued, but city-investment restructuring expectations give LBO-view IRR of 18% — this conflict is worth unpacking."*
+
+Round 1 — Bull says: *"PB only 0.9x at historical floor; city investment consolidation tailwind provides valuation optionality"*
+Round 1 — Bear says: *"ROE declining for 3 consecutive years; 8% infrastructure gross margin is structural, not temporary"*
+
+Round 3 — Bull says: *"At 62 points overall, if the city-investment story holds this is a double"*
+Round 3 — Bear says: *"At 35 points overall, accounts receivable >60% of revenue is an existential collection risk"*
+
+## Panel-only command
+
+To get only the investor jury verdicts without the full 6-task pipeline:
+
+```
+/panel-only
+```
+
+This skips Task 2 (dimension scoring) and runs directly to the 51-investor evaluation + synthesis. Useful for a quick second opinion on a stock you already know.
+
+## Rule coverage statistics
+
+The registry currently has:
+
+- **51 investors** across 7 groups
+- **180 total rules** (average 3.5 rules per investor)
+- **Minimum rules per investor:** 2 (some 游资 with tight scope)
+- **Maximum rules per investor:** 7 (Buffett, O'Neil)
+
+To inspect current coverage from the library:
+
+```python
+from lib.investor_criteria import coverage_stats
+print(coverage_stats())
+# {"total_investors": 51, "total_rules": 180, "avg_rules": 3.5, ...}
+```

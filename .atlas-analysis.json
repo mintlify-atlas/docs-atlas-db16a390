@@ -1,0 +1,118 @@
+{
+  "projectType": "ai-ml",
+  "projectName": "UZI-Skill — Stock Deep Analysis Engine",
+  "projectDescription": "An AI agent skill that analyzes A-share, HK, and US stocks across 22 data dimensions using 51 simulated legendary investors, 17 institutional analysis methods, and 180 quantified rules to generate Bloomberg-style HTML reports.",
+  "theme": "sequoia",
+  "primaryColor": "#848c8e",
+  "lightColor": "#11161e",
+  "darkColor": "#cfd0d2",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/analysis-pipeline",
+              "concepts/investor-panel",
+              "concepts/data-dimensions",
+              "concepts/institutional-methods"
+            ]
+          },
+          {
+            "group": "Commands",
+            "pages": [
+              "commands/analyze-stock",
+              "commands/valuation",
+              "commands/research",
+              "commands/decision-tools"
+            ]
+          },
+          {
+            "group": "Data & Sources",
+            "pages": [
+              "data/sources",
+              "data/market-coverage",
+              "data/remote-mode"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "advanced/agent-analysis",
+              "advanced/custom-assumptions",
+              "advanced/platform-integrations",
+              "advanced/faq"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Python Modules",
+            "pages": [
+              "api/fin-models",
+              "api/research-workflow",
+              "api/investor-evaluator",
+              "api/stock-features",
+              "api/deep-analysis-methods"
+            ]
+          },
+          {
+            "group": "Data Contracts",
+            "pages": [
+              "api/data-contracts",
+              "api/agent-analysis-schema"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "22-dimension data collection from free sources (akshare, yfinance, eastmoney, xueqiu)",
+    "51 simulated legendary investors with 180 quantified scoring rules",
+    "17 institutional analysis methods: DCF, Comps, LBO, 3-Statement, IC Memo, Porter 5 Forces",
+    "Agent-driven two-stage pipeline with HARD-GATE quality enforcement",
+    "Bloomberg-style self-contained HTML report (~600KB) with social share cards",
+    "Multi-platform support: Claude Code, Codex, Cursor, Gemini CLI, OpenCode, Windsurf",
+    "A-share, HK, and US stock coverage with multi-layer data fallback",
+    "Scam/pump-and-dump detection (scan-trap) with 8 signals",
+    "Remote mode via Cloudflare Tunnel for mobile access",
+    "14 slash commands for targeted analysis workflows"
+  ],
+  "publicApiSurface": [
+    "/analyze-stock <ticker> — Full 6-Task deep analysis",
+    "/dcf <ticker> — DCF valuation with 5x5 sensitivity table",
+    "/comps <ticker> — Peer comparison with percentile ranking",
+    "/lbo <ticker> — LBO test with PE buyer IRR",
+    "/initiate <ticker> — Initiating coverage report (JPM/GS format)",
+    "/ic-memo <ticker> — Investment committee memo with 3 scenarios",
+    "/earnings <ticker> — Earnings beat/miss analysis",
+    "/catalysts <ticker> — Catalyst calendar for next 60 days",
+    "/thesis <ticker> — Investment thesis tracker (5 pillars)",
+    "/screen <ticker> — 5 quantitative screens (value/growth/quality)",
+    "/dd <ticker> — Due diligence checklist (21 items)",
+    "/quick-scan <ticker> — 30-second quick scan",
+    "/panel-only <ticker> — 51-investor jury vote only",
+    "/scan-trap <ticker> — Scam detection (8 signals)",
+    "lib.fin_models.compute_dcf(features, assumptions)",
+    "lib.fin_models.build_comps_table(target, peers)",
+    "lib.fin_models.project_three_stmt(features, assumptions)",
+    "lib.fin_models.quick_lbo(features, ...)",
+    "lib.research_workflow.build_initiating_coverage(...)",
+    "lib.investor_evaluator.evaluate_all(features)",
+    "lib.stock_features.extract_features(raw, dims)"
+  ]
+}

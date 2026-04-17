@@ -1,0 +1,99 @@
+---
+title: "Free data sources and fallback chains"
+description: "8+ free data sources — akshare, yfinance, eastmoney, xueqiu, DuckDuckGo — with multi-layer fallback chains and no API keys required for any source."
+---
+
+UZI-Skill pulls data from 8+ free public sources — no API keys, no paid subscriptions, no FactSet account required. Every data dimension has a prioritized fallback chain: if the primary source fails or returns garbage, the system automatically tries the next source before surfacing a result to the report.
+
+## Data source table
+
+| Data | Primary Source | Fallback Chain |
+|---|---|---|
+| Real-time price / PE / market cap | 東方財富 push2 | Xueqiu → Tencent → Sina → Baidu |
+| Financial history (income stmt, balance sheet) | akshare | Xueqiu f10 |
+| K-line / technical indicators | akshare | yfinance |
+| Dragon-Tiger list (LHB) / northbound flow | akshare | 東方財富 |
+| Research reports / announcements | 巨潮 cninfo + akshare | 同花順 |
+| Hong Kong stocks | akshare hk | yfinance |
+| US stocks | yfinance | akshare us |
+| Macro / policy / sentiment / scam detection | DuckDuckGo web search | — |
+
+## Key Python packages
+
+These packages are installed via `requirements.txt` and power the data pipeline:
+
+| Package | Version | Purpose |
+|---|---|---|
+| `akshare` | `>=1.14.0` | A-share / HK / US data engine |
+| `yfinance` | `>=0.2.40` | US and HK stock data |
+| `baostock` | `>=0.8.9` | K-line fallback (no key required) |
+| `pandas` | `>=2.0.0` | Data processing |
+| `requests` | `>=2.31.0` | HTTP requests |
+| `mplfinance` | `>=0.12.10b0` | K-line chart rendering (optional, for PNG output) |
+| `playwright` | `>=1.42.0` | Report screenshot generation |
+| `rich` | `>=13.0.0` | Terminal output formatting |
+
+<Note>
+After installing requirements, run `playwright install chromium` once to enable share card and war report screenshot generation. Without this step the analysis still runs, but PNG outputs will be skipped.
+</Note>
+
+## Data quality enforcement
+
+Scripts are the first-pass data collectors, but the agent is the quality gatekeeper. After `stage1()` completes, the agent inspects every dimension for garbage data before proceeding to report generation.
+
+**Common garbage pattern**: DuckDuckGo Chinese search for a company name like "宁波建工" can return "宁波旅游攻略" (city tourism guides) instead of company-related content. The agent catches this and re-searches with a more specific query.
+
+**Re-search templates the agent uses**:
+
+```
+Events / announcements:
+  "{Company full name} {ticker code} 最新公告 合同中标 研发进展 2026"
+  — never search by city name alone
+
+Moat / competitive advantage:
+  "{Company name} 核心竞争力 技术壁垒 市场份额 护城河"
+
+Sentiment (short names cause false matches):
+  "site:xueqiu.com {ticker code}"
+
+Macro environment:
+  "中国 {industry} 宏观环境 利率政策 景气度 2026"
+```
+
+### Upgrade strategy when data is missing
+
+The agent follows this escalation path before marking a field as absent:
+
+<Steps>
+  <Step title="Web search">
+    Use DuckDuckGo web search with a targeted query including the full company name and ticker code.
+  </Step>
+  <Step title="Browser search">
+    Open 東方財富 or Xueqiu directly in a browser tool to retrieve the specific data point.
+  </Step>
+  <Step title="Compute from related data">
+    Derive the value from fields already collected — for example, computing net margin from revenue and net profit.
+  </Step>
+  <Step title="Mark as missing">
+    Explicitly note "data unavailable for this dimension" in the report. Never leave a field blank or fabricate a number.
+  </Step>
+</Steps>
+
+<Warning>
+If more than 3 of the 22 dimensions have missing or garbage data, the report is flagged as incomplete. The agent must not proceed to `stage2()` with unresolved garbage data.
+</Warning>
+
+## Cache TTL rules
+
+Data is cached at different durations to balance freshness and API rate limits:
+
+| Data type | TTL | Examples |
+|---|---|---|
+| Real-time | 60 seconds | Price, change %, market cap |
+| Intraday | 5 minutes | K-line, main-force flow, Xueqiu heat |
+| Hourly | 1 hour | Company news |
+| Daily | 2 hours | Dragon-Tiger list, northbound, margin trading |
+| Quarterly | 24 hours | Financial statements, broker reports, dividends |
+| Static | 7 days | Industry classification, stock name |
+
+To bypass all caches and force a fresh fetch, set `STOCK_NO_CACHE=1` in your environment before running.

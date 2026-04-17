@@ -1,0 +1,115 @@
+---
+title: "Override DCF and LBO default assumptions"
+description: "UZI-Skill's financial models use A-share calibrated defaults. Override WACC, growth rates, beta, and other parameters for sector-specific analysis."
+---
+
+UZI-Skill's financial models (`compute_dcf`, `quick_lbo`, `project_three_stmt`) use A-share calibrated defaults. These defaults are conservative and designed to work reasonably across most stocks, but different sectors have genuinely different risk profiles and growth trajectories. You can override any assumption by passing an `assumptions` dictionary to the relevant function.
+
+## Default assumptions
+
+| Parameter | Default | Notes |
+|---|---|---|
+| `stage1_growth` | 10% | First-stage FCF growth rate (years 1–5) |
+| `stage2_growth` | 5% | Second-stage FCF growth rate (years 6–10) |
+| `terminal_g` | 2.5% | Gordon Growth terminal value (approx. long-term nominal GDP) |
+| `beta` | 1.0 | Market risk — neutral assumption |
+| `risk_free` | 2.5% | 10Y Chinese government bond yield |
+| `erp` | 6.0% | Equity risk premium (A-share historical) |
+| `tax_rate` | 25% | Standard A-share corporate tax rate |
+| `target_debt_ratio` | 30% | Capital structure assumption (A-share median) |
+| `cost_of_debt_pretax` | 4.5% | LPR + 0.5–1pp |
+
+## When to override
+
+<Tip>
+The script uses defaults. You — the agent — are responsible for reviewing whether these defaults make sense for the specific stock before accepting the DCF output.
+</Tip>
+
+| Sector | Recommended Adjustments |
+|---|---|
+| Semiconductor / optical / AI hardware | `beta` 1.3–1.5, `stage1_growth` 15–25%, `terminal_g` 3% |
+| Consumer staples / baijiu | `beta` 0.8–0.9, `terminal_g` 3%, `stage1_growth` 8–12% |
+| Biotech / innovative drugs | `beta` 1.5–2.0, `stage1_growth` 15–30%, `terminal_g` 2% |
+| Banks / insurance | `beta` 0.8–1.0, `stage1_growth` 3–5%, `terminal_g` 2% |
+| Coal / steel / chemicals (cyclical) | `stage1_growth` -5% to +5%, `beta` 1.2–1.5, `terminal_g` 1.5% |
+| New energy / EV / lithium battery | `beta` 1.5–1.8, `stage1_growth` 20–40%, `terminal_g` 3% |
+| ST stocks / distressed turnaround | `beta` 1.5, `stage1_growth` negative — do not use default 10% |
+| High-tech with 高新 certification | `tax_rate` 0.15 (15% preferential rate) |
+| Heavy asset / high leverage | `target_debt_ratio` 0.50 |
+| Minimal debt | `target_debt_ratio` 0.10 |
+
+## Python API for overriding
+
+### DCF override
+
+```python
+from lib.fin_models import compute_dcf
+
+# Adjusted for semiconductor company
+adjusted_dcf = compute_dcf(
+    features,
+    assumptions={
+        "stage1_growth": 0.18,
+        "stage2_growth": 0.10,
+        "terminal_g": 0.03,
+        "beta": 1.3,
+        "tax": 0.15,   # 高新 certification
+    }
+)
+```
+
+### LBO override
+
+```python
+from lib.fin_models import quick_lbo
+
+# Custom LBO — entry at 6x EBITDA, exit at 8x, 5-year hold
+lbo_result = quick_lbo(
+    features,
+    entry_multiple=6.0,   # entry EV / EBITDA multiple
+    debt_multiple=4.0,    # leverage in turns of EBITDA
+    exit_multiple=8.0,    # exit EV / EBITDA multiple
+    hold_years=5,
+    ebitda_growth=0.10,   # projected EBITDA CAGR
+    interest_rate=0.06,   # cost of LBO debt
+)
+```
+
+## Interpreting DCF vs adjusted DCF divergence
+
+When the default and adjusted DCF produce meaningfully different conclusions, both results belong in the report. This divergence is information:
+
+```
+📊 DCF Valuation Divergence
+  Default assumptions (stage1 10%, beta 1.0): ¥20.73 · -28.6% (overvalued)
+  Industry-adjusted (stage1 22%, beta 1.4):   ¥34.50 · +18.8% (undervalued)
+  🔍 Divergence: market's assumption about optical sector growth rate
+```
+
+## LBO cross-validation
+
+`quick_lbo` provides an independent second opinion from a PE buyer's perspective:
+
+| LBO IRR | Interpretation |
+|---|---|
+| ≥ 20% | PE buyer would likely buy at today's price |
+| 15–20% | Marginal — deal is possible but not compelling |
+| < 15% | PE buyer passes |
+
+If DCF says overvalued but LBO IRR is still ≥ 20%, the DCF discount rate may be set too high or the growth assumption too conservative. Present both without reconciling them artificially.
+
+## Applying adjusted values to the report
+
+Adjusted DCF values do not automatically flow into the report. Two ways to include them:
+
+**Option 1**: Write the adjusted value to `agent_analysis.json` in the `dim_commentary` for dim 20:
+
+```json
+{
+  "dim_commentary": {
+    "20_dcf": "Default DCF (stage1 10%, beta 1.0) implies ¥20.73 (-28.6%). Industry-adjusted (stage1 22%, beta 1.4) implies ¥34.50 (+18.8%). Given this company's 3-year CAGR of 24%, the adjusted figure is more defensible."
+  }
+}
+```
+
+**Option 2**: Write the adjusted result to `synthesis.json`'s `adjusted_dcf` field (before `stage2()` runs), and note the adjustment in `dim_commentary`.

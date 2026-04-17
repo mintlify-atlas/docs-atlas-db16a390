@@ -1,0 +1,70 @@
+---
+title: "UZI-Skill: Deep Stock Analysis for Any AI Agent"
+description: "Turn any AI agent into a Bloomberg-style stock analyst — 22 dimensions, 51 investors, 17 institutional methods, all from free data sources with zero API keys."
+---
+
+UZI-Skill is an AI agent skill that transforms any supported agent into a professional-grade stock analyst. Enter a ticker — A-share, HK, or US — and the agent collects 22 dimensions of data, runs 17 Wall Street analysis models, role-plays 51 legendary investors with 180 quantified scoring rules, and produces a ~600KB Bloomberg-style HTML report in 5–8 minutes. No paid data subscriptions. No API keys. No Bloomberg terminal required.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Analyze your first stock in 10 minutes — from install to full report.
+  </Card>
+  <Card title="Installation" icon="download" href="/installation">
+    Set up UZI-Skill on Claude Code, Codex, Cursor, Gemini CLI, OpenCode, or the CLI.
+  </Card>
+  <Card title="Analysis pipeline" icon="arrows-split-up-and-left" href="/concepts/analysis-pipeline">
+    Understand the two-stage HARD-GATE architecture and how the agent judgment loop works.
+  </Card>
+  <Card title="Analyze a stock" icon="terminal" href="/commands/analyze-stock">
+    Full command reference for `/analyze-stock` and all 14 slash commands.
+  </Card>
+</CardGroup>
+
+## What makes UZI-Skill different
+
+Most AI stock tools are either GPT wrappers that output three vague paragraphs, or institutional terminals that cost thousands of dollars per seat. UZI-Skill is neither.
+
+**Free data, zero keys.** All data comes from free public sources — akshare, yfinance, baostock, DuckDuckGo, cninfo, and East Money. No FactSet, no S&P Global, no Bloomberg data license.
+
+**A-share native.** The 17 institutional methods are adapted with A-share parameters (rf=2.5%, ERP=6%, tax=25%, terminal g=2.5%). The 23 A-share day trader investors in the jury understand concepts like dragon-tiger lists, northbound flow, and margin financing that US-centric tools ignore entirely.
+
+**Agent judgment, not rule output.** A HARD-GATE in the pipeline prevents the agent from generating the final report until it has personally reviewed all 51 investor scores, corrected garbage data, and written its own qualitative commentary. The 51 investor opinions are genuine agent role-play, not mechanical rule-engine output.
+
+**What you get from a single `/analyze-stock` run:**
+
+- An HTML report (~600KB, self-contained, works offline)
+- A 1080×1920 portrait share card for social media
+- A 1920×1080 landscape war report card
+- A one-liner summary you can paste directly into a group chat
+
+## The 51-investor jury
+
+Every analysis is reviewed by 51 investors drawn from seven groups, each with their own quantified rule set (180 rules total). Every recommendation cites the exact rule it triggered.
+
+| Group | Style | Count | Representatives |
+|---|---|---|---|
+| A | Classic Value | 6 | Buffett · Graham · Munger · Fisher · Templeton · Klarman |
+| B | Growth | 4 | Lynch · O'Neil · Thiel · Cathie Wood |
+| C | Macro / Hedge | 5 | Soros · Dalio · Howard Marks · Druckenmiller · Robertson |
+| D | Technical | 4 | Livermore · Minervini · Darvas · Gann |
+| E | China Value | 6 | Duan Yongping · Zhang Kun · Zhu Shaoxing · Xie Zhiyu · Feng Liu · Deng Xiaofeng |
+| F | A-Share Day Traders | 23 | Zhang Mengzhu · Zhao Laoge · Foshan Shadowless Kick · Beijing Trader · Xin Duoduo … |
+| G | Quant | 3 | Simons · Thorp · David Shaw |
+
+The agent role-plays each investor based on three layers: their known real-world portfolio positions (Buffett holds Apple → overrides any rule saying sell), their industry affinity (Cathie Wood skips traditional manufacturing), and the quantified rule set. A-share day traders automatically skip non-A-share stocks.
+
+The "Great Divide" section of the report pits the most bullish and most bearish investors against each other in a three-round debate, with each side required to cite specific numbers — never vague platitudes.
+
+## The 17 institutional methods
+
+Methods are ported from [anthropics/financial-services-plugins](https://github.com/anthropics/financial-services-plugins) and adapted for A-share parameters:
+
+**Valuation modeling:** DCF (WACC decomposition + two-stage FCF + Gordon Growth terminal value + 5×5 sensitivity heatmap) · Peer Comps (PE/PB/EV-EBITDA percentile + implied target price) · 3-Statement projection (5-year IS/BS/CF linked model) · Quick LBO (PE fund IRR cross-check) · Merger accretion/dilution model
+
+**Research workflows:** Initiating coverage report (JPM/GS/MS format with rating, target price, thesis, and risks) · Earnings beat/miss analysis · Catalyst calendar (real event extraction + 60-day forward schedule + impact ranking) · Investment thesis tracker (5-pillar health monitoring) · Morning note · Idea screen (5 quant screens: value/growth/quality/gulp/short) · Sector overview
+
+**Decision frameworks:** IC memo (8-chapter investment committee memo with Bull/Base/Bear scenarios) · Porter 5 Forces + BCG matrix · Due diligence checklist (5 workflows, 21 items, auto-completion status) · Unit economics (LTV/CAC or gross margin decomposition) · Value creation plan (EBITDA bridge) · Portfolio rebalance
+
+<Note>
+  UZI-Skill generates analysis reports using AI models and public data. All scores, recommendations, and simulated investor commentary are algorithm outputs and do not represent any real investor's actual views. This is not investment advice. Invest at your own risk.
+</Note>

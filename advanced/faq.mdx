@@ -1,0 +1,84 @@
+---
+title: "Frequently asked questions about UZI-Skill"
+description: "Common questions about UZI-Skill's runtime, data accuracy, supported markets, scam detection signals, and appropriate use of the generated analysis reports."
+---
+
+Common questions about UZI-Skill's analysis process, data sources, supported markets, and appropriate use of the generated reports.
+
+<AccordionGroup>
+
+  <Accordion title="How long does a full analysis take?">
+    5–8 minutes per stock. Most of the time is spent on data collection across 22 dimensions, which involves 10+ API calls running in parallel waves. The institutional modeling step (DCF, Comps, LBO, 3-Statement, IC Memo, Porter) takes less than 1 second. The largest time variable is the agent's investor role-play in Task 3, where 4 sub-agents evaluate the 51-investor jury in parallel.
+  </Accordion>
+
+  <Accordion title="Do I need any API keys or paid subscriptions?">
+    No. All data sources — akshare, yfinance, DuckDuckGo, 東方財富, Xueqiu, 巨潮 cninfo — are free and require no registration or API keys. The only cost is your AI agent usage (Claude, Codex, Gemini, etc.).
+  </Accordion>
+
+  <Accordion title="Does it work for US and HK stocks?">
+    Yes. Use standard ticker formats:
+
+    - US: `/analyze-stock AAPL`, `/analyze-stock TSLA`, `/analyze-stock BRK.B`
+    - HK: `/analyze-stock 00700.HK`, `/analyze-stock 00005.HK`
+
+    Note that A-share-specific features are automatically skipped for non-A-share stocks: Dragon-Tiger list (LHB), northbound capital flow, margin trading data, and the 遊資 jury group (all 23 day traders output `skip: not analyzing this market`).
+  </Accordion>
+
+  <Accordion title="How accurate is the data?">
+    Real-time prices and PE ratios come from 東方財富 and Xueqiu — the same sources used by their consumer apps. Financial statements come from 巨潮 cninfo and akshare, which pull from official exchange filings.
+
+    DuckDuckGo web search quality is variable for Chinese queries. The agent does a mandatory secondary review pass on dimensions that are prone to returning irrelevant results (events, moat description, sentiment, macro environment). If a dimension returns garbage, the agent re-searches with a more specific query before the report is generated.
+  </Accordion>
+
+  <Accordion title="Can I use this as investment advice?">
+    No. UZI-Skill generates analysis using AI models and public data. All scores, ratings, and simulated investor commentary are algorithm outputs — they do not represent real investors' views, any financial professional's recommendation, or any guarantee of future performance. Always make your own investment decisions and consult a licensed financial advisor before acting on any analysis.
+  </Accordion>
+
+  <Accordion title="What happens if the analysis returns garbage data for a dimension?">
+    The agent quality review step (Task 2) is designed to catch this. The agent inspects each dimension and re-searches with more specific queries when irrelevant data is detected — the most common pattern is DuckDuckGo returning city tourism content for a company name query.
+
+    If more than 3 of the 22 dimensions have missing or garbage data after re-search attempts, the report is flagged as incomplete and the agent must resolve the gaps before proceeding to `stage2()`.
+
+    Upgrade path: web search → browser search → compute from related data → mark as explicitly missing (never leave blank, never fabricate).
+  </Accordion>
+
+  <Accordion title="How does the Great Divide work?">
+    The Great Divide picks the most bullish and most bearish investors from the 51-person panel and runs a simulated 3-round debate. Each round requires specific numerical citations — no vague statements like "fundamentals look good" are allowed.
+
+    The punchline is a single sentence designed to capture the core conflict and be shareable as-is. It must contain at least one specific number and express a genuine tension (e.g., "DCF says overvalued 28%, but LBO shows PE buyer IRR still at 21%").
+
+    The agent writes the punchline and all six debate rounds into `agent_analysis.json`, which `stage2()` merges into the final report.
+  </Accordion>
+
+  <Accordion title="Can I run just the investor panel without the full analysis?">
+    Yes. Use `/panel-only <ticker>` to skip the 22-dimension data collection and run the 51-investor jury on cached or minimal data. For an even faster scan, use `/quick-scan <ticker>`, which evaluates only 5 key dimensions and the top 10 investors in approximately 30 seconds.
+  </Accordion>
+
+  <Accordion title="How do I access reports on mobile?">
+    Ask your agent to "use remote mode" or run:
+
+    ```bash
+    python run.py <ticker> --remote
+    ```
+
+    This generates a Cloudflare Tunnel URL (format: `https://xxx.trycloudflare.com/...`) that you can open on any device. No account required. The URL is active only while the local server is running — press Ctrl+C to stop it.
+
+    The standalone HTML file (`full-report-standalone.html`) is also self-contained and can be downloaded and opened offline at any time.
+  </Accordion>
+
+  <Accordion title="What is the scam detector looking for?">
+    `/scan-trap <ticker>` checks 8 signals:
+
+    1. **Unusual price run-up pattern** — abnormal price acceleration without fundamental catalyst
+    2. **Abnormal volume spikes** — trading volume multiple standard deviations above the norm
+    3. **LHB seller seat concentration** — Dragon-Tiger list showing concentrated selling from known momentum desks
+    4. **Social media hype spikes** — abnormal sentiment heat on Xueqiu or 股吧 relative to price action
+    5. **Disclosure inconsistencies** — earnings announcements that contradict operational data
+    6. **Insider pledge ratio surge** — controlling shareholder pledging a large portion of shares
+    7. **Suspicious related-party transactions** — unusual volume or pricing of transactions with affiliated entities
+    8. **Earnings quality deterioration** — reported profits diverging from cash flow generation
+
+    The output is a Trap Level (Low / Medium / High / Critical) with the evidence for each triggered signal.
+  </Accordion>
+
+</AccordionGroup>

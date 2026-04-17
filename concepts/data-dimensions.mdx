@@ -1,0 +1,151 @@
+---
+title: "22 data dimensions: what gets collected"
+description: "The 22 dimensions collected per stock — from basic fundamentals to scam detection — with free public data sources and multi-layer fallback chains for each."
+---
+
+UZI-Skill collects 22 dimensions of data for every stock analysis — 19 dimensions fetched from live sources and 3 computed by the institutional modeling layer. Coverage spans basic company fundamentals all the way to scam detection signals and real-money competition appearances. All data comes from free public sources (akshare, yfinance, DuckDuckGo, cninfo) with no API keys required. Every dimension carries a multi-layer fallback chain to maximize coverage even when primary sources fail.
+
+## Wave collection strategy
+
+The 19 collected dimensions are split across three parallel waves to minimize total fetch time. Running all fetchers serially is explicitly prohibited.
+
+<Tabs>
+  <Tab title="Wave 1 · Fast (4 dimensions)">
+    These four dimensions are fetched first, serially, because downstream agents depend on the basic company identity (`name`, `code`, `industry`, `market_cap`, `price`) before parallel work can begin.
+
+    | Fetcher | Dimensions |
+    |---|---|
+    | `fetch_basic.py` | 0 · Basic info |
+    | `fetch_kline.py` | 2 · K-line / technicals |
+    | `fetch_financials.py` | 1 · Financial statements |
+    | `fetch_valuation.py` | 10 · Valuation multiples |
+  </Tab>
+  <Tab title="Wave 2 · Slow (8 dimensions)">
+    Four parallel sub-agents handle the slower fetches simultaneously. Each agent is responsible for a thematic cluster:
+
+    - **Agent 1 (Fundamentals):** research, moat → dim 6, 14
+    - **Agent 2 (Market action):** capital flow, LHB → dim 12, 16
+    - **Agent 3 (Industry & Macro):** peers, chain, industry, materials, futures, macro, policy → dim 3, 4, 5, 7, 8, 9, 13
+    - **Agent 4 (Sentiment & Safety):** governance, events, sentiment, trap signals, contests → dim 11, 15, 17, 18, 19
+  </Tab>
+  <Tab title="Wave 3 · Special (2 bonus dimensions)">
+    After all wave 1 and wave 2 fetchers complete, two additional computations run that depend on data already written to `raw_data.json`:
+
+    - `fetch_fund_holders.py` → `raw_data.json#/fund_managers` — institutional holders with 5-year performance records
+    - `fetch_similar_stocks.py` → `raw_data.json#/similar_stocks` — top-4 correlated peers by industry + price correlation
+  </Tab>
+  <Tab title="Task 1.5 · Computed (3 dimensions)">
+    Immediately after wave collection, `compute_deep_methods.py` injects three computed dimensions — no HTTP requests, pure calculation:
+
+    - **dim 20** `20_valuation_models` — DCF intrinsic value, Comps percentile ranking, LBO IRR test, 3-statement 5-year projection
+    - **dim 21** `21_research_workflow` — Catalyst calendar (next 60 days), earnings analysis, initiating coverage, thesis tracker
+    - **dim 22** `22_deep_methods` — IC Memo (Bull/Base/Bear scenarios), Porter 5 Forces, DD checklist, unit economics
+  </Tab>
+</Tabs>
+
+## All 22 dimensions
+
+| # | Dimension | Key data points | Primary source |
+|---|---|---|---|
+| 0 | Basic info | Company name, stock code, industry classification, market cap, current price, listing date | 東方財富 (akshare) |
+| 1 | Financial statements | ROE (5-year series), revenue, net profit, FCF, gross margin, net margin, debt ratio, current ratio, consecutive profit years | akshare |
+| 2 | K-line / Technicals | Price, MA20/60/120/250, MACD (DIF/DEA/histogram), RSI, Stage classification (1–4), distance from 60-day high, YTD return, 1Y volatility | akshare |
+| 3 | Macro environment | Interest rate cycle (easing/tightening), CPI, sector economic cycle position, relevant policy environment | DuckDuckGo |
+| 4 | Peer comparison | Same-industry peers' PE/PB/ROE, target company percentile ranking vs. peer universe | 東方財富 (akshare) |
+| 5 | Supply chain | Upstream suppliers and dependencies, downstream customers and end-markets, price transmission sensitivity | DuckDuckGo |
+| 6 | Broker research | Analyst ratings, target prices, consensus upside, buy-rating percentage, research coverage count | akshare |
+| 7 | Industry dynamics | TAM, industry growth rate (%), competitive structure, industry lifecycle stage | DuckDuckGo |
+| 8 | Raw materials | Key input materials, cost composition, raw material price sensitivity and volatility | DuckDuckGo |
+| 9 | Futures / derivatives | Related commodity or index futures positioning, options open interest (where applicable) | akshare |
+| 10 | Valuation multiples | PE, PB, PS, EV/EBITDA, PE 5-year percentile, PB 5-year percentile, dividend yield | 東方財富 |
+| 11 | Corporate governance | Controlling shareholder, management pledge ratio, insider buy/sell activity, related-party transactions | akshare |
+| 12 | Capital flow | North-bound connect net inflow, margin finance balance, shareholder count trend, sector rotation signals | 東方財富 |
+| 13 | Policy | Regulatory changes, government subsidies, industry support policies, compliance risks | DuckDuckGo |
+| 14 | Moat | Competitive advantages, technology barriers, IP/patent count, R&D spend ratio, switching costs | DuckDuckGo |
+| 15 | Events | Recent announcements, new contracts, R&D milestones, personnel changes, litigation | DuckDuckGo |
+| 16 | Dragon-Tiger board (LHB) | Top buyer and seller seats, 30-day LHB appearance count, institutional vs. retail seat mix | akshare |
+| 17 | Sentiment | Social media discussion volume and tone (Xueqiu, Eastmoney forums), analyst sentiment index | DuckDuckGo |
+| 18 | Trap signals | Scam detection — 8 signals: unusual promotion activity, group/live-stream solicitation, paid recommendation services, pump-and-dump pattern indicators | DuckDuckGo |
+| 19 | Stock competitions | Appearances in real-money trading contests (Xueqiu cubes, Tonghuashun, Taoguba), competition performance | akshare |
+| 20 | Valuation models *(computed)* | DCF intrinsic value + WACC breakdown + 5×5 sensitivity table; Comps PE/PB/EV/EBITDA percentile; LBO IRR + MOIC; 3-statement 5-year projection | Computed from dim 0–19 |
+| 21 | Research workflow *(computed)* | Catalyst calendar (next 60 days, probability × impact); earnings beat/miss analysis; initiating coverage template; investment thesis tracker (5 pillars) | Computed from dim 0–19 |
+| 22 | Deep methods *(computed)* | IC Memo (8 chapters, Bull/Base/Bear with probabilities); Porter 5 Forces + BCG Matrix position; DD Checklist (21 items); unit economics (LTV/CAC or gross margin decomposition) | Computed from dim 0–19 |
+
+## Data quality enforcement
+
+Scripts are the first pass at data collection, but they frequently return garbage. DuckDuckGo searches on Chinese company names routinely return city tourism guides, dictionary entries, or entirely unrelated content. The agent must personally audit each dimension before Stage 2 can proceed.
+
+<Warning>
+**Do NOT proceed to Stage 2 until you have personally inspected EVERY dimension's data and fixed any garbage.** Scripts collect data. You guarantee quality. If a dimension has irrelevant content (city tourism guides for a stock analysis), you MUST re-search and replace the data yourself.
+</Warning>
+
+### Garbage detection checklist
+
+| Dimension | What to check | Garbage signals | Re-search strategy |
+|---|---|---|---|
+| 0_basic | `name` and `industry` correct | `industry: null` | Search `"{code} industry classification main business"` |
+| 5_chain | Upstream/downstream is this company's supply chain | Text truncation or unrelated companies | Search `"{name} upstream suppliers downstream customers"` |
+| 7_industry | Industry growth rate and TAM have actual data | All default values or empty | Search `"{industry} market size growth rate 2026"` |
+| 8_materials | Raw material description relevant to main business | Unrelated to core operations | Search `"{name} raw materials cost composition"` |
+| 13_policy | Policy is relevant to this company's industry | Policy about wrong industry | Search `"{industry} latest policy regulation 2026"` |
+| 14_moat | Text is company analysis | "Pinyin", "dictionary entry", "character etymology" | Search `"{name} competitive advantage core technology barriers"` |
+| 15_events | Events relate to this specific company | "How to visit {city}", city lifestyle guides | Search `"{company full name} {code} announcements contracts R&D 2026"` |
+| 17_sentiment | Sentiment is about this stock | Short company name matches unrelated content | Search `"site:xueqiu.com {ticker}"` |
+| 3_macro | Macro section has actual content | All empty or default | Search `"China {industry} macro interest rate 2026"` |
+
+### Fallback escalation for missing data
+
+When a fetcher fails, the agent escalates in priority order rather than leaving a dimension empty:
+
+1. **Web search** — use WebSearch tool directly with precise company name + industry keywords
+2. **Browser fetch** — open 東方財富 or Xueqiu directly and retrieve the data manually
+3. **Derived calculation** — infer from available data (e.g. net margin = net profit ÷ revenue from dim 1)
+4. **Explicit missing flag** — write `"data_unavailable": true` in the report, never fake data
+
+<Note>
+**Every dimension must have content.** If more than 3 of the 22 dimensions contain empty or garbage data, the report is considered non-compliant. The `lib.data_integrity.validate(raw)` function performs 100% coverage verification and flags dimensions with more than 3 missing or garbage fields.
+</Note>
+
+## raw_data.json structure
+
+Every dimension follows a consistent schema inside `raw_data.json`:
+
+```json
+{
+  "ticker": "002273.SZ",
+  "name": "Crystal Optech",
+  "market": "A",
+  "fetched_at": "2026-04-14T12:34:56+08:00",
+  "dimensions": {
+    "0_basic": {
+      "data": { "name": "Crystal Optech", "industry": "Optical Components", "market_cap_yi": 260 },
+      "source": "akshare:stock_individual_info_em",
+      "fallback": false
+    },
+    "1_financials": {
+      "data": { "roe_latest": 11.8, "net_margin": 14.2, "revenue_latest_yi": 52 },
+      "source": "akshare:stock_financial_analysis_indicator",
+      "fallback": false
+    },
+    "18_trap": {
+      "data": { "is_safe": true, "trap_score": 12, "signals_triggered": [] },
+      "source": "web:duckduckgo",
+      "fallback": true
+    }
+  }
+}
+```
+
+The `fallback: true` flag means the primary script failed and data came from web search. Every field also carries a `source` string in the format `"provider:api_or_endpoint"` for full auditability.
+
+## Data integrity check
+
+After all dimensions are collected, run the integrity validator before proceeding:
+
+```python
+from lib.data_integrity import validate
+report = validate(raw_data)
+# Returns: coverage_pct, missing_dims, garbage_dims, fallback_count
+```
+
+Target: **≥90% coverage** (at most 2 of 22 dimensions missing or unverified). If coverage falls below this threshold, re-run the affected fetchers or perform manual web searches before continuing.

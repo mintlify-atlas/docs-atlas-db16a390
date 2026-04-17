@@ -1,0 +1,90 @@
+---
+title: "stock_features: extract 60+ standardized features"
+description: "Transform raw dimension data into a stable feature dict used by all 51 investor rules and 5 financial models. Keys are stable — renaming breaks criteria."
+---
+
+The `lib.stock_features` module converts raw dimension data (from `raw_data.json`) into a flat, typed feature dictionary. This is the single source of truth that all investor rules and financial models read from — none of them touch `raw_data` directly.
+
+```python
+from lib.stock_features import extract_features
+```
+
+## `extract_features(raw, dims)`
+
+Extract standardized features from raw dimension data.
+
+<ParamField path="raw" type="dict" required>
+  The full `raw_data.json` dict for a stock, including the `dimensions` key.
+</ParamField>
+
+<ParamField path="dims" type="dict" required>
+  The `dimensions.json` dict with dimension scores and metadata.
+</ParamField>
+
+**Returns** a flat `dict` with ~60 normalized fields covering valuation, financials, technicals, growth, and quality.
+
+```python
+features = extract_features(raw_data, dimensions)
+# features["pe"]           → 28.5
+# features["roe_avg_5yr"]  → 0.148
+# features["stage"]        → 2
+# features["market"]       → "A"
+```
+
+## Key feature categories
+
+### Identity
+
+| Feature | Type | Description |
+|---|---|---|
+| `ticker` | str | Stock code (e.g. `"002273"`) |
+| `name` | str | Company name |
+| `market` | str | `"A"`, `"HK"`, or `"US"` |
+| `industry` | str | Industry classification |
+| `market_cap_yi` | float | Market cap in 亿 RMB |
+
+### Valuation
+
+| Feature | Type | Description |
+|---|---|---|
+| `pe` | float | Price/Earnings ratio (TTM) |
+| `pb` | float | Price/Book ratio |
+| `ev_ebitda` | float | EV/EBITDA multiple |
+| `price_to_sales` | float | Price/Sales ratio |
+| `pe_percentile` | float | PE percentile vs sector peers (0-100) |
+
+### Financials
+
+| Feature | Type | Description |
+|---|---|---|
+| `roe_latest` | float | Most recent annual ROE |
+| `roe_avg_5yr` | float | 5-year average ROE |
+| `roe_min_5yr` | float | 5-year minimum ROE |
+| `net_margin` | float | Net profit margin |
+| `debt_ratio` | float | Debt-to-assets ratio |
+| `current_ratio` | float | Current ratio |
+| `fcf_positive` | bool | Free cash flow positive |
+| `revenue_growth_yoy` | float | YoY revenue growth % |
+| `earnings_growth_yoy` | float | YoY earnings growth % |
+
+### Technical
+
+| Feature | Type | Description |
+|---|---|---|
+| `stage` | int | Minervini stage (1/2/3/4) |
+| `ma_alignment` | bool | Bullish MA alignment (MA20 > MA50 > MA200) |
+| `rsi` | float | 14-day RSI |
+| `macd_signal` | str | `"buy"`, `"sell"`, or `"neutral"` |
+| `distance_from_52w_high` | float | % below 52-week high (negative = below) |
+
+### Quality
+
+| Feature | Type | Description |
+|---|---|---|
+| `accruals_ratio` | float | Accruals as % of assets (lower is better) |
+| `insider_ownership_pct` | float | Insider ownership percentage |
+| `pledge_ratio` | float | Major shareholder pledge ratio |
+
+<Warning>
+  Feature key names are stable by contract. The investor rule engine in `investor_criteria.py` references these keys directly. Do not rename features without updating all 180 rules.
+</Warning>

@@ -1,0 +1,108 @@
+---
+title: "Platform integrations and multi-agent setup"
+description: "UZI-Skill supports six AI agent platforms out of the box with dedicated configs, a hooks system for auto-activation, and four parallel sub-skills."
+---
+
+UZI-Skill supports six AI agent platforms out of the box, each with a dedicated integration configuration. The project uses a hooks system to auto-activate skills at session start, so agents begin operating as stock analysts immediately without manual setup.
+
+## Supported platforms
+
+| Platform | Integration Method | Config Location |
+|---|---|---|
+| Claude Code | Plugin marketplace | `.claude-plugin/plugin.json` |
+| Codex | INSTALL.md instructions | `.codex/INSTALL.md` |
+| Cursor | Plugin | `.cursor-plugin/plugin.json` |
+| Gemini CLI | Extension | `gemini-extension.json` |
+| OpenCode | INSTALL.md instructions | `.opencode/INSTALL.md` |
+| Windsurf / Devin / Other | Clone repo, read AGENTS.md | `AGENTS.md` |
+
+### Claude Code (recommended)
+
+```bash
+# Via plugin marketplace (easiest)
+/plugin marketplace add wbh604/UZI-Skill
+/plugin install stock-deep-analyzer@uzi-skill
+
+# Or via skill clone
+git clone https://github.com/wbh604/UZI-Skill.git && pip install -r UZI-Skill/requirements.txt
+```
+
+### Codex
+
+```bash
+git clone https://github.com/wbh604/UZI-Skill.git \
+  && pip install -r UZI-Skill/requirements.txt \
+  && python UZI-Skill/skills/deep-analysis/scripts/run_real_test.py AAPL
+```
+
+### Cursor / Windsurf / Devin
+
+Paste this instruction into your agent:
+
+> Clone https://github.com/wbh604/UZI-Skill, install requirements.txt, then follow the 6-Task workflow in `skills/deep-analysis/SKILL.md` to analyze a stock.
+
+### Gemini CLI
+
+Gemini uses a different extension format. The `gemini-extension.json` file registers the skill commands and `SKILL.md` with Gemini's extension system. See `GEMINI.md` in the repo root for the full configuration.
+
+## Hooks system
+
+The `hooks/` directory contains session activation hooks. `hooks.json` configures auto-activation so that when an agent session starts, it reads `AGENTS.md` (or the platform-specific equivalent) and immediately knows it is operating as a stock analysis agent — no manual prompt required.
+
+<Note>
+`AGENTS.md` is the universal fallback for any platform not listed above. Any agent that can clone a repository and read a markdown file can function as a full UZI-Skill stock analyst by following the instructions in `AGENTS.md`.
+</Note>
+
+## Available sub-skills
+
+UZI-Skill ships with four specialized sub-skills beyond the main deep analysis workflow:
+
+| Skill | Location | Purpose |
+|---|---|---|
+| `deep-analysis` | `skills/deep-analysis/` | Main 6-Task analysis workflow (22 dimensions, 51 investors, 17 institutional methods) |
+| `investor-panel` | `skills/investor-panel/` | 51-investor role-play only — runs without full data collection |
+| `lhb-analyzer` | `skills/lhb-analyzer/` | Dragon-Tiger list focused analysis for A-share day trading context |
+| `trap-detector` | `skills/trap-detector/` | Scam detection only — checks 8 signals without running the full analysis |
+
+You can invoke these directly:
+
+```
+/panel-only 002273       ← 51 investor jury on cached/minimal data
+/scan-trap 002273        ← scam detection only (8 signals)
+/quick-scan 002273       ← 5 key dimensions + top 10 investors, ~30 seconds
+```
+
+## Sub-agent architecture
+
+The main analysis agent spawns 4 parallel sub-agents during Task 3 (51-investor jury). Each sub-agent role-plays one investor group:
+
+<Steps>
+  <Step title="Agent 1 — Value + Growth (10 investors)">
+    Buffett, Graham, Fisher, Munger, Templeton, Klarman, Lynch, O'Neil, Thiel, Cathie Wood
+  </Step>
+  <Step title="Agent 2 — Macro + Technical (9 investors)">
+    Soros, Dalio, Howard Marks, Druckenmiller, Robertson, Livermore, Minervini, Darvas, Gann
+  </Step>
+  <Step title="Agent 3 — China Value + Quant (9 investors)">
+    Duan Yongping, Zhang Kun, Zhu Shaoxing, Xie Zhiyu, Feng Liu, Deng Xiaofeng, Simons, Thorp, David Shaw
+  </Step>
+  <Step title="Agent 4 — A-share Day Traders (23 investors, A-share only)">
+    Zhang Mengzhu, Zhao Laoge, Foshan Shadowless Kick, Beijing Trader, Xin Duoduo, and 18 others. This agent outputs `skip` for all 23 investors when analyzing HK or US stocks.
+  </Step>
+</Steps>
+
+Running these four groups in parallel significantly reduces Task 3 time compared to evaluating all 51 investors sequentially.
+
+## Platform-specific notes
+
+<Tabs>
+  <Tab title="Claude Code">
+    Claude Code is the primary development and testing platform for UZI-Skill. The plugin configuration in `.claude-plugin/` includes command definitions for all slash commands (`/analyze-stock`, `/dcf`, `/scan-trap`, etc.).
+  </Tab>
+  <Tab title="Codex">
+    Codex runs in a headless Docker environment. Use `--no-browser` or `--remote` with `run.py`. The `CODEX=1` environment variable is auto-detected and disables browser opening.
+  </Tab>
+  <Tab title="Gemini CLI">
+    The `gemini-extension.json` file uses Gemini's extension format (different from Claude Code's plugin format). The `GEMINI.md` file in the repo root provides the full setup walkthrough for Gemini-specific installation.
+  </Tab>
+</Tabs>

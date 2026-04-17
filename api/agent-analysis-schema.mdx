@@ -1,0 +1,106 @@
+---
+title: "agent_analysis.json: closed-loop override schema"
+description: "Schema for agent_analysis.json — agent judgment overrides rule-engine stubs in conclusions, debate rounds, buy zones, and dim_commentary before stage2 runs."
+---
+
+`agent_analysis.json` is the file that closes the loop between data collection and report generation. The agent writes it during the HARD-GATE step (after Stage 1, before Stage 2). Every field in this file takes priority over the mechanical output from the rule engine — if you don't write it, stage2 produces a report with no genuine investment judgment.
+
+**Location:** `.cache/{ticker}/agent_analysis.json`
+
+## Full schema
+
+```json
+{
+  "agent_reviewed": true,
+  "dim_commentary": {
+    "0_basic": "Qualitative commentary on company basics and industry position.",
+    "1_financials": "ROE trend analysis — e.g. from 18% (2021) to 11.8% (2024), main driver is...",
+    "2_kline": "Technical stage assessment and momentum read."
+  },
+  "panel_insights": "Overall observation about the 51-investor jury distribution and notable divergences.",
+  "great_divide_override": {
+    "punchline": "One shareable conflict sentence with specific numbers — e.g. 'DCF says -28% overvalued, but LBO IRR 21% — this gap is worth understanding'",
+    "bull_say_rounds": [
+      "Round 1 bull argument citing a specific number",
+      "Round 2 bull follow-up",
+      "Round 3 bull conclusion"
+    ],
+    "bear_say_rounds": [
+      "Round 1 bear argument citing a specific number",
+      "Round 2 bear follow-up",
+      "Round 3 bear conclusion"
+    ]
+  },
+  "narrative_override": {
+    "core_conclusion": "1-2 sentence verdict with a specific stance. Must not hedge.",
+    "risks": [
+      "ROE declined 3 consecutive years, below 8%",
+      "Accounts receivable/revenue > 60%, collection risk"
+    ],
+    "buy_zones": {
+      "value": {"price": 20.73, "rationale": "DCF intrinsic × 0.85 safety margin"},
+      "growth": {"price": 24.00, "rationale": "3Y EPS × sector median PE"},
+      "technical": {"price": 22.50, "rationale": "MA60 support · needs volume confirmation"},
+      "youzi": {"price": 25.00, "rationale": "Sector rotation hot money entry (A-share only)"}
+    }
+  }
+}
+```
+
+## Field reference
+
+<ResponseField name="agent_reviewed" type="boolean" required>
+  Must be `true`. The HARD-GATE in stage2() checks this field and refuses to run if it is absent or false.
+</ResponseField>
+
+<ResponseField name="dim_commentary" type="object">
+  Keys are dimension identifiers in `"N_dimname"` format (e.g. `"0_basic"`, `"1_financials"`). Values are 1-2 sentence qualitative assessments. Cover at least 15 of the 22 dimensions — dimensions without commentary are flagged with ⚠️ in the report.
+</ResponseField>
+
+<ResponseField name="panel_insights" type="string">
+  Narrative about the overall 51-investor jury distribution — which groups agree, where the major fault lines are, and what the consensus (or lack of it) means for the stock.
+</ResponseField>
+
+<ResponseField name="great_divide_override" type="object">
+  <Expandable title="properties">
+    <ResponseField name="punchline" type="string">
+      A single sentence that captures the central conflict. Must include at least one specific number. This is the most visible text in the report — write something shareable.
+    </ResponseField>
+    <ResponseField name="bull_say_rounds" type="array">
+      Exactly 3 strings. Each is one round of the bull side's argument in the Great Divide debate. Each round must cite a specific metric or data point.
+    </ResponseField>
+    <ResponseField name="bear_say_rounds" type="array">
+      Exactly 3 strings. Same structure as bull_say_rounds for the bear side.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="narrative_override" type="object">
+  <Expandable title="properties">
+    <ResponseField name="core_conclusion" type="string">
+      1-2 sentence verdict. Must take a definitive stance. Bad: "ROE has fluctuated, needs observation." Good: "ROE declined 6 consecutive years without ever exceeding 15% — structurally mediocre."
+    </ResponseField>
+    <ResponseField name="risks" type="array">
+      List of specific risk strings. Each must reference a concrete metric, event, or trigger condition — not vague generalizations.
+    </ResponseField>
+    <ResponseField name="buy_zones" type="object">
+      Four price levels, each with `price` (number) and `rationale` (string explaining the calculation). Keys: `value`, `growth`, `technical`, `youzi`. The `youzi` zone applies only to A-shares.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Merge priority
+
+| agent_analysis field | Overrides in synthesis.json |
+|---|---|
+| `dim_commentary.*` | Replaces script placeholder for that dimension |
+| `panel_insights` | Written directly to synthesis |
+| `great_divide_override.punchline` | Replaces script-generated headline |
+| `great_divide_override.*_say_rounds` | Replaces entire debate section |
+| `narrative_override.core_conclusion` | Replaces auto-generated conclusion |
+| `narrative_override.risks` | Replaces low-score dimension auto-risks |
+| `narrative_override.buy_zones` | Replaces script auto-buy-zones |
+
+<Warning>
+  Never write overrides directly to `synthesis.json`. The `stage2()` function regenerates synthesis from scratch and will overwrite any manual edits. Always write to `agent_analysis.json` — stage2 reads and merges it automatically.
+</Warning>
